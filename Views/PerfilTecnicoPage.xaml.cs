@@ -20,12 +20,12 @@ namespace PHANTEL.Views
             _soloLectura = soloLectura;
             BindingContext = tecnico;
 
-            Title = soloLectura ? Textos.T("cfg.resenas") : "Perfil del técnico";
+            Title = soloLectura ? Textos.T("cfg.resenas") : Textos.T("perfil_titulo");
             panelSolicitar.IsVisible = !soloLectura;
 
             if (!string.IsNullOrWhiteSpace(tecnico.HorarioLocal))
             {
-                lblHorarioLocal.Text = $"Horario: {tecnico.HorarioLocal}";
+                lblHorarioLocal.Text = string.Format(Textos.T("perfil_horario"), tecnico.HorarioLocal);
                 lblHorarioLocal.IsVisible = true;
             }
         }
@@ -52,13 +52,15 @@ namespace PHANTEL.Views
                 int llenas = (int)Math.Round(promedio);
                 lblPromedio.Text = $"{promedio:F1}";
                 lblEstrellasResumen.Text = new string('★', llenas) + new string('☆', 5 - llenas);
-                lblTotalResenas.Text = resenas.Count == 1 ? "1 reseña" : $"{resenas.Count} reseñas";
+                lblTotalResenas.Text = resenas.Count == 1
+                    ? Textos.T("perfil_una_resena")
+                    : string.Format(Textos.T("perfil_n_resenas"), resenas.Count);
             }
             else
             {
                 lblPromedio.Text = "—";
                 lblEstrellasResumen.Text = "☆☆☆☆☆";
-                lblTotalResenas.Text = "Aún sin reseñas";
+                lblTotalResenas.Text = Textos.T("perfil_aun_sin");
             }
         }
 

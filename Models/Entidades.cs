@@ -78,10 +78,14 @@ namespace PHANTEL.Models
         [Newtonsoft.Json.JsonIgnore]
         public string TextoModalidad => Modalidad switch
         {
-            "Local" => "En local fijo",
-            "Ambos" => "Local y domicilio",
-            _ => "A domicilio"
+            "Local" => PHANTEL.Helpers.Textos.T("mod_local"),
+            "Ambos" => PHANTEL.Helpers.Textos.T("mod_ambos"),
+            _ => PHANTEL.Helpers.Textos.T("mod_dom")
         };
+
+        [Ignore]
+        [Newtonsoft.Json.JsonIgnore]
+        public string EspecialidadMostrada => PHANTEL.Helpers.Textos.Oficio(Especialidad);
 
         [Ignore]
         [Newtonsoft.Json.JsonIgnore]
@@ -97,13 +101,13 @@ namespace PHANTEL.Models
 
         [Ignore]
         [Newtonsoft.Json.JsonIgnore]
-        public string TextoNuevo => "Nuevo";
+        public string TextoNuevo => PHANTEL.Helpers.Textos.T("nuevo");
 
         [Ignore]
         [Newtonsoft.Json.JsonIgnore]
         public string TextoCalificacion => TotalCalificaciones == 0
-            ? "Sin reseñas aún"
-            : $"{CalificacionPromedio:F1} ★ ({TotalCalificaciones} {(TotalCalificaciones == 1 ? "reseña" : "reseñas")})";
+            ? PHANTEL.Helpers.Textos.T("cal_sin_resenas")
+            : $"{CalificacionPromedio:F1} ★ ({TotalCalificaciones} {PHANTEL.Helpers.Textos.T(TotalCalificaciones == 1 ? "cal_una" : "cal_varias")})";
 
         [Ignore]
         [Newtonsoft.Json.JsonIgnore]
@@ -314,7 +318,7 @@ namespace PHANTEL.Models
 
         [Ignore]
         [Newtonsoft.Json.JsonIgnore]
-        public string TextoAutor => string.IsNullOrWhiteSpace(NombreCliente) ? "Cliente" : NombreCliente;
+        public string TextoAutor => string.IsNullOrWhiteSpace(NombreCliente) ? PHANTEL.Helpers.Textos.T("resena_cliente") : NombreCliente;
 
         [Ignore]
         [Newtonsoft.Json.JsonIgnore]
@@ -330,7 +334,7 @@ namespace PHANTEL.Models
                 int i = t.IndexOf("]:", StringComparison.Ordinal);
                 if (t.StartsWith("[") && i >= 0) t = t.Substring(i + 2);
                 t = t.Trim();
-                return string.IsNullOrEmpty(t) ? "Sin comentario escrito." : t;
+                return string.IsNullOrEmpty(t) ? PHANTEL.Helpers.Textos.T("resena_sin_comentario") : t;
             }
         }
     }

@@ -6,7 +6,7 @@
     /// Para traducir otra pantalla, agrega sus claves en cada diccionario
     /// y usa Textos.T("clave") en lugar del texto fijo.
     /// </summary>
-    public static class Textos
+    public static partial class Textos
     {
         private const string ClavePreferencia = "Idioma";
 
@@ -19,13 +19,85 @@
                 string guardado = Preferences.Default.Get(ClavePreferencia, "es");
                 return CodigosSoportados.Contains(guardado) ? guardado : "es";
             }
-            set => Preferences.Default.Set(ClavePreferencia, CodigosSoportados.Contains(value) ? value : "es");
+            set
+            {
+                Preferences.Default.Set(ClavePreferencia, CodigosSoportados.Contains(value) ? value : "es");
+                LocalizadorTextos.Instancia.Notificar();   // refresca los textos que ya están en pantalla
+            }
         }
 
         public static string T(string clave)
         {
-            if (Tabla(IdiomaActual).TryGetValue(clave, out var valor)) return valor;
+            string idioma = IdiomaActual;
+
+            if (Tabla(idioma).TryGetValue(clave, out var valor)) return valor;
+            if (_extras[idioma].TryGetValue(clave, out var extra)) return extra;
+            if (_extras["es"].TryGetValue(clave, out var extraEs)) return extraEs;
             return _es.TryGetValue(clave, out var respaldo) ? respaldo : clave;
+        }
+
+        // ------------------------------------------------------------------
+        // CLAVES DE LAS DEMÁS PANTALLAS (se cargan desde Textos.<Pantalla>.cs)
+        // ------------------------------------------------------------------
+        private static readonly Dictionary<string, Dictionary<string, string>> _extras = new()
+        {
+            ["es"] = new(),
+            ["en"] = new(),
+            ["fr"] = new(),
+            ["pt"] = new(),
+            ["de"] = new(),
+            ["it"] = new(),
+            ["zh"] = new()
+        };
+
+        static Textos()
+        {
+            CargarExploracion();
+        }
+
+        /// <summary>Agrega una clave con su traducción en los 7 idiomas.</summary>
+        private static void A(string clave, string es, string en, string fr, string pt, string de, string it, string zh)
+        {
+            _extras["es"][clave] = es;
+            _extras["en"][clave] = en;
+            _extras["fr"][clave] = fr;
+            _extras["pt"][clave] = pt;
+            _extras["de"][clave] = de;
+            _extras["it"][clave] = it;
+            _extras["zh"][clave] = zh;
+        }
+
+        private static bool Existe(string clave) => _extras["es"].ContainsKey(clave);
+
+        private static string Slug(string texto)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in texto.Normalize(System.Text.NormalizationForm.FormD))
+            {
+                if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark)
+                    continue;
+                char m = char.ToLowerInvariant(c);
+                sb.Append(char.IsLetterOrDigit(m) ? m : '_');
+            }
+            return System.Text.RegularExpressions.Regex.Replace(sb.ToString(), "_+", "_").Trim('_');
+        }
+
+        /// <summary>Nombre del oficio en el idioma actual (en la base de datos se guarda en español).</summary>
+        public static string Oficio(string? nombre)
+        {
+            if (string.IsNullOrWhiteSpace(nombre)) return nombre ?? string.Empty;
+            string clave = "of_" + Slug(nombre);
+            return Existe(clave) ? T(clave) : nombre;
+        }
+
+        /// <summary>Nombre corto del oficio (para las etiquetas de filtro).</summary>
+        public static string OficioCorto(string? nombreCorto)
+        {
+            if (string.IsNullOrWhiteSpace(nombreCorto)) return nombreCorto ?? string.Empty;
+            string slug = Slug(nombreCorto);
+            if (Existe("ofc_" + slug)) return T("ofc_" + slug);
+            if (Existe("of_" + slug)) return T("of_" + slug);
+            return nombreCorto;
         }
 
         private static Dictionary<string, string> Tabla(string codigo) => codigo switch

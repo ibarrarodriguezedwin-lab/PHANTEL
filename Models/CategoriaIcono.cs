@@ -10,6 +10,10 @@ namespace PHANTEL.Models
         public string Emoji { get; set; } = string.Empty;
         public string Imagen { get; set; } = string.Empty;
 
+        // Texto de la etiqueta en el idioma actual (Nombre y NombreCorto siguen en español para filtrar)
+        public string TextoMostrado => PHANTEL.Helpers.Textos.OficioCorto(NombreCorto);
+        public void RefrescarIdioma() => OnPropertyChanged(nameof(TextoMostrado));
+
         public bool TieneImagen => !string.IsNullOrEmpty(Imagen);
         public bool SoloEmoji => string.IsNullOrEmpty(Imagen);
 

@@ -1,4 +1,5 @@
 using Microsoft.Maui.Devices.Sensors;
+using PHANTEL.Helpers;
 using PHANTEL.Models;
 using PHANTEL.Services;
 
@@ -76,6 +77,9 @@ namespace PHANTEL.Views
                 }
             }
 
+            foreach (var cat in _categorias)
+                cat.RefrescarIdioma();   // por si cambió el idioma desde Configuración
+
             ConfigurarCarruselSegunRol();
             CargarPerfilCliente();
             ActualizarAvisoConductaCliente();
@@ -119,7 +123,7 @@ namespace PHANTEL.Views
             var usuarioActual = LoginPage.UsuarioActual;
             if (usuarioActual != null)
             {
-                lblClienteNombre.Text = $"Hola, {usuarioActual.Nombre}";
+                lblClienteNombre.Text = string.Format(Textos.T("exp_hola"), usuarioActual.Nombre);
 
                 if (!string.IsNullOrEmpty(usuarioActual.FotoPerfil))
                 {
@@ -168,7 +172,8 @@ namespace PHANTEL.Views
                 bool cumpleTexto = string.IsNullOrEmpty(textoBusqueda) ||
                                    t.Nombre.ToLower().Contains(textoBusqueda) ||
                                    t.Especialidad.ToLower().Contains(textoBusqueda) ||
-                                   (textoBusqueda.Contains("verificado") && t.EstaVerificado);
+                                   Textos.Oficio(t.Especialidad).ToLower().Contains(textoBusqueda) ||
+                                   ((textoBusqueda.Contains("verificado") || textoBusqueda.Contains(Textos.T("exp_verificado").ToLower())) && t.EstaVerificado);
 
                 bool cumpleModalidad = _modalidadFiltro switch
                 {
@@ -193,6 +198,25 @@ namespace PHANTEL.Views
 
             listTecnicos.ItemsSource = ordenados.ToList();
             ActualizarSeleccionIconos(especialidad);
+            ActualizarEtiquetasFiltros();
+        }
+
+        // Los textos de los filtros dependen del idioma, así que se calculan a partir del estado
+        private void ActualizarEtiquetasFiltros()
+        {
+            lblOrdenActual.Text = _indiceOrdenSeleccionado switch
+            {
+                1 => Textos.T("exp_ord_mejor"),
+                2 => Textos.T("exp_ord_cercanos"),
+                _ => Textos.T("exp_ord_recomendados")
+            };
+
+            lblModalidadActual.Text = _modalidadFiltro switch
+            {
+                "Domicilio" => Textos.T("mod_dom"),
+                "Local" => Textos.T("mod_local"),
+                _ => Textos.T("exp_todas")
+            };
         }
 
         private void ActualizarSeleccionIconos(string especialidad)
@@ -250,44 +274,42 @@ namespace PHANTEL.Views
 
         private async void OnOrdenarPillTapped(object? sender, TappedEventArgs e)
         {
-            string opcion = await DisplayActionSheetAsync(
-                "Ordenar técnicos por:",
-                "Cancelar",
+            string recomendados = Textos.T("exp_ord_recomendados");
+            string mejor = Textos.T("exp_ord_mejor");
+            string cercanos = Textos.T("exp_ord_cercanos");
+
+            string? opcion = await DisplayActionSheetAsync(
+                Textos.T("exp_ordenar_titulo"),
+                Textos.T("cfg.cancelar"),
                 null,
-                "Recomendados",
-                "Mejor calificados",
-                "Más cercanos");
+                recomendados,
+                mejor,
+                cercanos);
 
-            switch (opcion)
+            if (opcion == recomendados)
             {
-                case "Recomendados":
-                    _indiceOrdenSeleccionado = 0;
-                    lblOrdenActual.Text = "Recomendados";
-                    break;
-
-                case "Mejor calificados":
-                    _indiceOrdenSeleccionado = 1;
-                    lblOrdenActual.Text = "Mejor calificados";
-                    break;
-
-                case "Más cercanos":
+                _indiceOrdenSeleccionado = 0;
+            }
+            else if (opcion == mejor)
+            {
+                _indiceOrdenSeleccionado = 1;
+            }
+            else if (opcion == cercanos)
+            {
+                if (_ubicacionCliente == null)
+                {
+                    _ubicacionCliente = await ObtenerUbicacionClienteAsync();
                     if (_ubicacionCliente == null)
                     {
-                        _ubicacionCliente = await ObtenerUbicacionClienteAsync();
-                        if (_ubicacionCliente == null)
-                        {
-                            await DisplayAlertAsync("Ubicación no disponible",
-                                "No pudimos obtener tu ubicación. Activa el permiso para ordenar por cercanía.",
-                                "OK");
-                            return;
-                        }
+                        await DisplayAlertAsync(Textos.T("exp_ubic_no"), Textos.T("exp_ubic_msg"), "OK");
+                        return;
                     }
-                    _indiceOrdenSeleccionado = 2;
-                    lblOrdenActual.Text = "Más cercanos";
-                    break;
-
-                default:
-                    return;
+                }
+                _indiceOrdenSeleccionado = 2;
+            }
+            else
+            {
+                return;
             }
 
             AplicarFiltros();
@@ -297,10 +319,8 @@ namespace PHANTEL.Views
         {
             entryBuscarTecnico.Text = string.Empty;
             _modalidadFiltro = "Todas";
-            lblModalidadActual.Text = "Todas";
             _especialidadSeleccionada = "Todos";
             _indiceOrdenSeleccionado = 0;
-            lblOrdenActual.Text = "Recomendados";
             AplicarFiltros();
         }
 
@@ -360,26 +380,19 @@ namespace PHANTEL.Views
 
         private async void OnModalidadPillTapped(object? sender, TappedEventArgs e)
         {
+            string todas = Textos.T("exp_todas");
+            string domicilio = Textos.T("mod_dom");
+            string local = Textos.T("mod_local");
+
             string? opcion = await DisplayActionSheetAsync(
-                "Tipo de atención", "Cancelar", null,
-                "Todas", "A domicilio", "En local fijo");
+                Textos.T("exp_tipo_atencion"), Textos.T("cfg.cancelar"), null,
+                todas, domicilio, local);
 
-            switch (opcion)
-            {
-                case "Todas":
-                    _modalidadFiltro = "Todas";
-                    break;
-                case "A domicilio":
-                    _modalidadFiltro = "Domicilio";
-                    break;
-                case "En local fijo":
-                    _modalidadFiltro = "Local";
-                    break;
-                default:
-                    return;
-            }
+            if (opcion == todas) _modalidadFiltro = "Todas";
+            else if (opcion == domicilio) _modalidadFiltro = "Domicilio";
+            else if (opcion == local) _modalidadFiltro = "Local";
+            else return;
 
-            lblModalidadActual.Text = opcion;
             AplicarFiltros();
         }
 

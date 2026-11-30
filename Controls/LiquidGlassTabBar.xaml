@@ -56,7 +56,7 @@
                         <Label x:Name="iconExplorar" Text="" IsVisible="False"/>
                     </Grid>
                     <Label x:Name="lblExplorar"
-                           Text="Explorar"
+                           Text="{helpers:Texto tab_explorar}"
                            FontSize="12"
                            FontAttributes="Bold"
                            TextColor="White"
@@ -91,7 +91,7 @@
                         <Label x:Name="iconMisCitas" Text="" IsVisible="False"/>
                     </Grid>
                     <Label x:Name="lblMisCitas"
-                           Text="Mis Citas"
+                           Text="{helpers:Texto tab_miscitas}"
                            FontSize="12"
                            FontAttributes="None"
                            TextColor="#9CA3AF"
