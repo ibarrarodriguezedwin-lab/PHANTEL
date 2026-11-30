@@ -64,7 +64,7 @@
                               HeightRequest="18"
                               VerticalOptions="Center"/>
                         <Label Grid.Column="1"
-                               Text="Aviso de Conducta PHANTEL"
+                               Text="{helpers:Texto exp_conducta}"
                                FontAttributes="Bold"
                                FontSize="13"
                                TextColor="#F59E0B"
@@ -80,7 +80,7 @@
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Tapped="OnMarcarAvisoLeidoTapped"/>
                             </Border.GestureRecognizers>
-                            <Label Text="Entendido"
+                            <Label Text="{helpers:Texto exp_entendido}"
                                    FontSize="11"
                                    FontAttributes="Bold"
                                    TextColor="#F2F2F7"/>
@@ -96,7 +96,7 @@
             <!-- 1. Encabezado -->
             <Grid Grid.Row="1" ColumnDefinitions="*, Auto" ColumnSpacing="12">
                 <VerticalStackLayout Grid.Column="0" VerticalOptions="Center" Spacing="2">
-                    <Label Text="¿Qué necesitas arreglar hoy?"
+                    <Label Text="{helpers:Texto exp_subtitulo}"
                            TextColor="#8E8E93"
                            FontSize="13"/>
                     <Label x:Name="lblClienteNombre"
@@ -149,7 +149,7 @@
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Tapped="OnCategoriaTapped"/>
                             </Border.GestureRecognizers>
-                            <Label Text="{Binding NombreCorto}"
+                            <Label Text="{Binding TextoMostrado}"
                                    FontSize="14"
                                    FontAttributes="Bold"
                                    TextColor="{Binding ColorTexto}"
@@ -172,7 +172,7 @@
                 <Grid ColumnDefinitions="*, Auto" VerticalOptions="Center">
                     <Entry Grid.Column="0"
                            x:Name="entryBuscarTecnico"
-                           Placeholder="Buscar por nombre u oficio"
+                           Placeholder="{helpers:Texto exp_buscar}"
                            PlaceholderColor="#8E8E93"
                            TextColor="#F2F2F7"
                            BackgroundColor="Transparent"
@@ -210,7 +210,7 @@
                     </Border.GestureRecognizers>
 
                     <VerticalStackLayout VerticalOptions="Center" Spacing="0">
-                        <Label Text="Atención" FontSize="10" TextColor="#8E8E93"/>
+                        <Label Text="{helpers:Texto exp_atencion}" FontSize="10" TextColor="#8E8E93"/>
                         <Label x:Name="lblModalidadActual"
                                Text="Todas"
                                FontSize="13"
@@ -232,7 +232,7 @@
                     </Border.GestureRecognizers>
 
                     <VerticalStackLayout VerticalOptions="Center" Spacing="0">
-                        <Label Text="Ordenar" FontSize="10" TextColor="#8E8E93"/>
+                        <Label Text="{helpers:Texto exp_ordenar}" FontSize="10" TextColor="#8E8E93"/>
                         <Label x:Name="lblOrdenActual"
                                Text="Recomendados"
                                FontSize="13"
@@ -252,7 +252,7 @@
                 </CollectionView.Footer>
 
                 <CollectionView.EmptyView>
-                    <Label Text="No hay técnicos disponibles con esos filtros."
+                    <Label Text="{helpers:Texto exp_vacio}"
                            HorizontalOptions="Center"
                            VerticalOptions="Center"
                            Margin="0,30"
@@ -288,13 +288,13 @@
                                                FontSize="16"
                                                TextColor="#F2F2F7"
                                                LineBreakMode="TailTruncation"/>
-                                        <Label Text="Verificado"
+                                        <Label Text="{helpers:Texto exp_verificado}"
                                                IsVisible="{Binding EstaVerificado}"
                                                FontSize="12"
                                                TextColor="#4DA3E0"
                                                VerticalOptions="Center"/>
                                     </HorizontalStackLayout>
-                                    <Label Text="{Binding Especialidad}"
+                                    <Label Text="{Binding EspecialidadMostrada}"
                                            TextColor="#B0B0B5"
                                            FontSize="14" />
                                     <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
@@ -320,7 +320,7 @@
                                                       WidthRequest="12"
                                                       HeightRequest="12"
                                                       VerticalOptions="Center"/>
-                                                <Label Text="Ver local"
+                                                <Label Text="{helpers:Texto exp_verlocal}"
                                                        FontSize="11"
                                                        FontAttributes="Bold"
                                                        TextColor="#4DA3E0"

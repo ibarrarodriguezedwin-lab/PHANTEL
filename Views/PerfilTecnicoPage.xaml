@@ -44,8 +44,8 @@
                                FontAttributes="Bold"
                                TextColor="#F2F2F7"/>
                         <HorizontalStackLayout Spacing="8">
-                            <Label Text="{Binding Especialidad}" FontSize="15" TextColor="#B0B0B5"/>
-                            <Label Text="Verificado"
+                            <Label Text="{Binding EspecialidadMostrada}" FontSize="15" TextColor="#B0B0B5"/>
+                            <Label Text="{helpers:Texto exp_verificado}"
                                    IsVisible="{Binding EstaVerificado}"
                                    FontSize="13"
                                    TextColor="#4DA3E0"
@@ -65,7 +65,7 @@
                     </Border.StrokeShape>
                     <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12">
                         <VerticalStackLayout Grid.Column="0" Spacing="3" VerticalOptions="Center">
-                            <Label Text="Ubicación del local" FontSize="13" TextColor="#8E8E93"/>
+                            <Label Text="{helpers:Texto perfil_ubicacion}" FontSize="13" TextColor="#8E8E93"/>
                             <Label Text="{Binding DireccionLocal}" FontSize="15" TextColor="#F2F2F7"/>
                             <Label x:Name="lblHorarioLocal" IsVisible="False" FontSize="12" TextColor="#8E8E93"/>
                         </VerticalStackLayout>
@@ -115,11 +115,11 @@
 
                         <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
                             <Label x:Name="lblTotalResenas"
-                                   Text="Cargando reseñas..."
+                                   Text="{helpers:Texto perfil_cargando}"
                                    FontSize="15"
                                    TextColor="#F2F2F7"/>
                             <Label x:Name="lblNuevo"
-                                   Text="Técnico nuevo en PHANTEL"
+                                   Text="{helpers:Texto perfil_nuevo_tec}"
                                    IsVisible="False"
                                    FontSize="12"
                                    TextColor="#8E8E93"/>
@@ -129,13 +129,13 @@
 
                 <!-- Reseñas -->
                 <VerticalStackLayout Spacing="0">
-                    <Label Text="Reseñas de clientes"
+                    <Label Text="{helpers:Texto perfil_resenas_titulo}"
                            FontSize="17"
                            FontAttributes="Bold"
                            TextColor="#F2F2F7"/>
 
                     <Label x:Name="lblSinResenas"
-                           Text="Todavía no tiene reseñas."
+                           Text="{helpers:Texto perfil_sin_resenas}"
                            IsVisible="False"
                            FontSize="14"
                            TextColor="#8E8E93"
@@ -179,7 +179,7 @@
                 Stroke="#2C2C2E"
                 StrokeThickness="1"
                 Padding="20,12">
-            <Button Text="Solicitar servicio"
+            <Button Text="{helpers:Texto perfil_solicitar}"
                     Clicked="OnSolicitarClicked"
                     BackgroundColor="#007ACC"
                     TextColor="White"
