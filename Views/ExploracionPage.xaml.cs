@@ -383,6 +383,18 @@ namespace PHANTEL.Views
             AplicarFiltros();
         }
 
+        private async void OnTecnicoTapped(object? sender, TappedEventArgs e)
+        {
+            if (e.Parameter is Usuario tecnico)
+                await Navigation.PushAsync(new PerfilTecnicoPage(tecnico));
+        }
+
+        private async void OnVerUbicacionLocalTapped(object? sender, TappedEventArgs e)
+        {
+            if (e.Parameter is Usuario tecnico)
+                await PHANTEL.Helpers.MapaHelper.AbrirLocalAsync(tecnico);
+        }
+
         private async void OnSolicitarClicked(object sender, EventArgs e)
         {
             var button = sender as Button;

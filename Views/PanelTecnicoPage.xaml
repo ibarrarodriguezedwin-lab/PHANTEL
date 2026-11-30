@@ -137,6 +137,11 @@
                                    TextColor="#B0B0B5"
                                    FontSize="14"/>
 
+                            <Label Text="{Binding TextoMetodoPago}"
+                                   IsVisible="{Binding TieneMetodoPago}"
+                                   TextColor="#E0A030"
+                                   FontSize="12"
+                                   FontAttributes="Bold"/>
                             <Label Text="{Binding FechaHoraProgramada, StringFormat='Cita: {0:dd/MM/yyyy · HH:mm} hrs'}"
                                    TextColor="#D1D1D6"
                                    FontSize="13"/>

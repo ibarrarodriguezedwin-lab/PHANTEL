@@ -131,13 +131,13 @@ namespace PHANTEL.Views
                     if (esTecnico)
                     {
                         btnEnviarPresupuesto.IsVisible = true;
-                        lblAdvertenciaSeguridad.Text = "Esperando transferencia del cliente a la cuenta protegida de PHANTEL.";
+                        lblAdvertenciaSeguridad.Text = "Esperando que el cliente elija su método de pago.";
                         lblAdvertenciaSeguridad.TextColor = Color.FromArgb("#E0A030");
                     }
                     else
                     {
                         btnPagarCustodia.IsVisible = true;
-                        lblAdvertenciaSeguridad.Text = "Paga por transferencia SPEI a PHANTEL. Tu dinero queda retenido hasta que confirmes que el trabajo quedó bien.";
+                        lblAdvertenciaSeguridad.Text = "Elige cómo pagar: transferencia SPEI (protegida por PHANTEL, tu dinero queda retenido hasta que confirmes el trabajo) o efectivo (sin protección).";
                         lblAdvertenciaSeguridad.TextColor = Color.FromArgb("#D1D1D6");
                     }
                     break;
@@ -159,6 +159,29 @@ namespace PHANTEL.Views
                             "Libéralo solo cuando el técnico termine bien; si hay problema, congélalo con 'Reportar'.";
                         lblAdvertenciaSeguridad.TextColor = Color.FromArgb("#4DA3E0");
                     }
+                    break;
+
+                case "Pago en Efectivo":
+                    cardPresupuesto.Stroke = Color.FromArgb("#E0A030");
+                    if (esTecnico)
+                    {
+                        lblAdvertenciaSeguridad.Text =
+                            $"PAGO EN EFECTIVO (${_cita.MontoTotalConTraslado:F2} MXN): cóbralo directamente al cliente. PHANTEL no retiene este dinero. " +
+                            "Al finalizar el servicio se registrará tu comisión del 3% y se descontará de tu próximo pago liberado.";
+                    }
+                    else
+                    {
+                        lblAdvertenciaSeguridad.Text =
+                            $"Pagarás ${_cita.MontoTotalConTraslado:F2} MXN en efectivo directamente al técnico. " +
+                            "Este pago no está protegido por PHANTEL: no hay devoluciones ni reembolsos.";
+                    }
+                    lblAdvertenciaSeguridad.TextColor = Color.FromArgb("#E0A030");
+                    break;
+
+                case "Pago en Efectivo (Cerrado)":
+                    cardPresupuesto.Stroke = Color.FromArgb("#30D158");
+                    lblAdvertenciaSeguridad.Text = "Servicio finalizado con pago en efectivo.";
+                    lblAdvertenciaSeguridad.TextColor = Color.FromArgb("#30D158");
                     break;
 
                 case "Liberado al Técnico":
@@ -255,8 +278,8 @@ namespace PHANTEL.Views
                     $"• Concepto: {concepto.Trim()}\n" +
                     $"• Mano de obra / refacciones: ${monto:F2} MXN\n" +
                     $"• Tarifa de traslado: ${_cita.TarifaTraslado:F2} MXN\n" +
-                    $"• TOTAL PROTEGIDO: ${totalServicio:F2} MXN\n\n" +
-                    $"Puedes realizar tu transferencia protegida desde el botón superior.";
+                    $"• TOTAL A PAGAR: ${totalServicio:F2} MXN\n\n" +
+                    $"El cliente puede elegir su método de pago (transferencia protegida o efectivo) desde el botón superior.";
 
                 await EnviarMensajeSistemaAsync(msgSistema);
             }
@@ -271,6 +294,78 @@ namespace PHANTEL.Views
             => OnPagarCustodiaClicked(sender ?? this, EventArgs.Empty);
 
         private async void OnPagarCustodiaClicked(object sender, EventArgs e)
+        {
+            if (LoginPage.UsuarioActual == null) return;
+
+            const string opcionTransferencia = "Transferencia SPEI (pago protegido)";
+            const string opcionEfectivo = "Efectivo (sin protección)";
+            const string opcionTarjeta = "Tarjeta (próximamente)";
+
+            string? opcion = await DisplayActionSheetAsync(
+                $"Método de pago: ${_cita.MontoTotalConTraslado:F2} MXN",
+                "Cancelar",
+                null,
+                opcionTransferencia,
+                opcionEfectivo,
+                opcionTarjeta);
+
+            switch (opcion)
+            {
+                case opcionTransferencia:
+                    await PagarPorTransferenciaAsync();
+                    break;
+
+                case opcionEfectivo:
+                    await PagarEnEfectivoAsync();
+                    break;
+
+                case opcionTarjeta:
+                    await DisplayAlertAsync(
+                        "Pago con tarjeta",
+                        "El pago con tarjeta estará disponible pronto. Por ahora puedes pagar por transferencia SPEI (protegida) o en efectivo.",
+                        "OK");
+                    break;
+            }
+        }
+
+        // --- PAGO EN EFECTIVO: PHANTEL NO RETIENE EL DINERO NI GESTIONA DEVOLUCIONES ---
+        private async Task PagarEnEfectivoAsync()
+        {
+            bool acepto = await DisplayAlertAsync(
+                "Pago en efectivo",
+                "PHANTEL no retiene este dinero, por lo que no puede hacerse responsable de devoluciones ni reembolsos si el trabajo sale mal. " +
+                "Al elegir efectivo, el pago y cualquier reclamo sobre él quedan bajo tu responsabilidad.\n\n" +
+                "Si quieres que tu dinero esté protegido, elige transferencia SPEI.",
+                "Entiendo y acepto",
+                "Cancelar");
+
+            if (!acepto) return;
+
+            bool registrado = await _dbService.RegistrarPagoEfectivoAsync(_cita.Id);
+            if (!registrado)
+            {
+                await DisplayAlertAsync("Error", "No se pudo registrar el pago en efectivo. Verifica tu conexión e inténtalo de nuevo.", "OK");
+                return;
+            }
+
+            _cita.MetodoPago = "Efectivo";
+            _cita.EstadoPago = "Pago en Efectivo";
+            _cita.AceptoRiesgoEfectivo = true;
+            _cita.FechaAceptoEfectivo = DateTime.Now;
+            ActualizarTarjetaPresupuestoUI();
+
+            decimal comision = Math.Round(_cita.MontoPresupuesto * 0.03m, 2);
+            await EnviarMensajeSistemaAsync(
+                $"PAGO EN EFECTIVO ACORDADO (${_cita.MontoTotalConTraslado:F2} MXN):\n" +
+                "• El cliente pagará directamente al técnico.\n" +
+                $"• PHANTEL no retiene este dinero y no puede gestionar devoluciones ni reembolsos. El cliente aceptó esta condición el {DateTime.Now:dd/MM/yyyy HH:mm}.\n\n" +
+                $"AVISO AL TÉCNICO: cobra el total al cliente. Al finalizar el servicio se registrará tu comisión del 3% (${comision:F2} MXN) y se descontará de tu próximo pago liberado.");
+
+            await DisplayAlertAsync("Pago en efectivo", "Quedó registrado. Paga directamente al técnico cuando termine el servicio.", "OK");
+        }
+
+        // --- PAGO POR TRANSFERENCIA (EN CUSTODIA) ---
+        private async Task PagarPorTransferenciaAsync()
         {
             if (LoginPage.UsuarioActual == null) return;
 

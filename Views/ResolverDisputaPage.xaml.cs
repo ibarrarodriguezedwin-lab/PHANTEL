@@ -240,7 +240,15 @@ namespace PHANTEL.Views
             bool ok = await _dbService.ResolverDisputaAdminAsync(_cita.Id, liberar, reembolso, penalizar, suspender, justificacion);
             if (ok)
             {
-                await DisplayAlertAsync("Resolución Aplicada", "Los fondos han sido liquidados y ambas partes fueron notificadas en el chat.", "OK");
+                string aviso = "Los fondos han sido liquidados y ambas partes fueron notificadas en el chat.";
+                if (reembolso > 0)
+                {
+                    aviso += _cliente != null && !string.IsNullOrWhiteSpace(_cliente.ClabeInterbancaria)
+                        ? $"\n\nDepósito pendiente al cliente: ${reembolso:F2} MXN\nTitular: {_cliente.TitularCuenta}\nCLABE: {_cliente.ClabeInterbancaria}\n\nCuando lo deposites, márcalo como depositado en el panel de administración."
+                        : $"\n\nEl cliente aún no registró su CLABE. El reembolso de ${reembolso:F2} MXN quedó pendiente; contáctalo desde el panel de administración para pedírsela.";
+                }
+
+                await DisplayAlertAsync("Resolución Aplicada", aviso, "OK");
                 await Navigation.PopAsync();
             }
             else

@@ -1,4 +1,5 @@
 using CommunityToolkit.Maui.Views;
+using PHANTEL.Helpers;
 using PHANTEL.Models;
 using PHANTEL.Services;
 
@@ -174,18 +175,21 @@ namespace PHANTEL.Views
 
             string nuevaPass = await DisplayPromptAsync(
                 "Nueva Contraseña",
-                "Escribe tu nueva contraseña (mínimo 6 caracteres):",
+                "Escribe tu nueva contraseña. " + PasswordPolicy.Reglas,
                 accept: "Guardar",
                 cancel: "Cancelar",
                 placeholder: "Nueva contraseña");
 
-            if (string.IsNullOrWhiteSpace(nuevaPass) || nuevaPass.Trim().Length < 6)
+            if (string.IsNullOrWhiteSpace(nuevaPass)) return;
+
+            string? errorPass = PasswordPolicy.Validar(nuevaPass.Trim());
+            if (errorPass != null)
             {
-                await DisplayAlertAsync("Atención", "La contraseña debe tener al menos 6 caracteres.", "OK");
+                await DisplayAlertAsync("Atención", errorPass, "OK");
                 return;
             }
 
-            bool actualizado = await _dbService.RestablecerPasswordAsync(email, telefono, nuevaPass);
+            bool actualizado = await _dbService.RestablecerPasswordAsync(email, telefono, nuevaPass.Trim());
 
             if (actualizado)
             {

@@ -105,6 +105,13 @@
                                            VerticalOptions="Center"/>
                                 </HorizontalStackLayout>
 
+                                <!-- Reembolso aprobado (si existe) -->
+                                <Label Text="{Binding TextoReembolso}"
+                                       IsVisible="{Binding TieneReembolso}"
+                                       FontSize="12"
+                                       FontAttributes="Bold"
+                                       TextColor="#30D158"/>
+
                                 <!-- Dictamen Admin (si existe) -->
                                 <Border IsVisible="{Binding ResueltaPorAdmin}"
                                         Stroke="#3A321C"

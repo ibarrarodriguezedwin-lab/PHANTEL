@@ -52,11 +52,46 @@
                                    VerticalOptions="Center"/>
                         </HorizontalStackLayout>
                         <Label Text="{Binding TextoModalidad}" FontSize="13" TextColor="#8E8E93"/>
-                        <Label Text="{Binding TarifaPorHora, StringFormat='Tarifa base: ${0:F2}/hr'}"
-                               FontSize="13"
-                               TextColor="#8E8E93"/>
                     </VerticalStackLayout>
                 </Grid>
+
+                <!-- Ubicación del local (técnicos con local fijo) -->
+                <Border IsVisible="{Binding TieneUbicacionLocal}"
+                        BackgroundColor="#1C1C1E"
+                        StrokeThickness="0"
+                        Padding="16">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12"/>
+                    </Border.StrokeShape>
+                    <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Grid.Column="0" Spacing="3" VerticalOptions="Center">
+                            <Label Text="Ubicación del local" FontSize="13" TextColor="#8E8E93"/>
+                            <Label Text="{Binding DireccionLocal}" FontSize="15" TextColor="#F2F2F7"/>
+                            <Label x:Name="lblHorarioLocal" IsVisible="False" FontSize="12" TextColor="#8E8E93"/>
+                        </VerticalStackLayout>
+
+                        <Border Grid.Column="1"
+                                StrokeThickness="0"
+                                BackgroundColor="#1B2530"
+                                WidthRequest="48"
+                                HeightRequest="48"
+                                VerticalOptions="Center">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="24"/>
+                            </Border.StrokeShape>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnVerUbicacionTapped"/>
+                            </Border.GestureRecognizers>
+                            <Path Data="M 12,2 C 8.13,2 5,5.13 5,9 C 5,14.25 12,22 12,22 C 12,22 19,14.25 19,9 C 19,5.13 15.87,2 12,2 Z M 12,11.5 C 10.62,11.5 9.5,10.38 9.5,9 C 9.5,7.62 10.62,6.5 12,6.5 C 13.38,6.5 14.5,7.62 14.5,9 C 14.5,10.38 13.38,11.5 12,11.5 Z"
+                                  Fill="#4DA3E0"
+                                  Aspect="Uniform"
+                                  WidthRequest="22"
+                                  HeightRequest="22"
+                                  HorizontalOptions="Center"
+                                  VerticalOptions="Center"/>
+                        </Border>
+                    </Grid>
+                </Border>
 
                 <!-- Resumen de calificación -->
                 <Border BackgroundColor="#1C1C1E" StrokeThickness="0" Padding="18">

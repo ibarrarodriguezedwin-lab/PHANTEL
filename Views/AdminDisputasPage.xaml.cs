@@ -36,6 +36,12 @@ namespace PHANTEL.Views
             }
 
             await CargarReportesPrivadosClientesAsync();
+            await CargarReembolsosPendientesAsync();
+        }
+
+        private async Task CargarReembolsosPendientesAsync()
+        {
+            listReembolsos.ItemsSource = await _dbService.ObtenerReembolsosPendientesAsync();
         }
 
         private async Task CargarReportesPrivadosClientesAsync()
@@ -117,6 +123,62 @@ namespace PHANTEL.Views
             else
             {
                 await DisplayAlertAsync("No encontrado", $"No se pudo suspender al Cliente #{reporte.ClienteId}.", "OK");
+            }
+        }
+
+        private async void OnAbrirConfiguracionAdminTapped(object? sender, TappedEventArgs e)
+        {
+            await Navigation.PushAsync(new ConfiguracionPage());
+        }
+
+        // --- REEMBOLSOS A CLIENTES (se depositan por transferencia manual) ---
+        private async void OnContactarClienteReembolsoClicked(object sender, EventArgs e)
+        {
+            if ((sender as Button)?.CommandParameter is not ReembolsoPendienteItem item) return;
+
+            if (string.IsNullOrWhiteSpace(item.Telefono))
+            {
+                await DisplayAlertAsync("Sin teléfono", "El cliente no tiene teléfono registrado.", "OK");
+                return;
+            }
+
+            string tel = item.Telefono.StartsWith("52") ? item.Telefono : $"52{item.Telefono.Trim()}";
+            string mensaje = item.TieneCuenta
+                ? $"Hola {item.ClienteNombre}, te contacta Administración PHANTEL. Vamos a depositar tu reembolso de {item.TextoMonto} (cita #{item.SolicitudId}) a la CLABE que registraste."
+                : $"Hola {item.ClienteNombre}, te contacta Administración PHANTEL. Tenemos un reembolso de {item.TextoMonto} (cita #{item.SolicitudId}) para ti. Registra tu CLABE en Configuración > Cuenta para reembolsos para poder depositarlo.";
+
+            try
+            {
+                await Launcher.Default.OpenAsync(new Uri($"https://wa.me/{tel}?text={Uri.EscapeDataString(mensaje)}"));
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlertAsync("Error", $"No se pudo abrir WhatsApp: {ex.Message}", "OK");
+            }
+        }
+
+        private async void OnMarcarReembolsoDepositadoClicked(object sender, EventArgs e)
+        {
+            if ((sender as Button)?.CommandParameter is not ReembolsoPendienteItem item) return;
+
+            string referencia = await DisplayPromptAsync(
+                "Reembolso depositado",
+                $"Ingresa la clave de rastreo SPEI del depósito de {item.TextoMonto} a {item.ClienteNombre}:",
+                accept: "Marcar depositado",
+                cancel: "Cancelar",
+                placeholder: "Clave de rastreo");
+
+            if (string.IsNullOrWhiteSpace(referencia)) return;
+
+            bool ok = await _dbService.MarcarReembolsoDepositadoAsync(item.SolicitudId, referencia.Trim());
+            if (ok)
+            {
+                await DisplayAlertAsync("Listo", "El reembolso quedó marcado como depositado y el cliente lo verá en su configuración.", "OK");
+                await CargarReembolsosPendientesAsync();
+            }
+            else
+            {
+                await DisplayAlertAsync("Error", "No se pudo actualizar el reembolso. Verifica tu conexión.", "OK");
             }
         }
 

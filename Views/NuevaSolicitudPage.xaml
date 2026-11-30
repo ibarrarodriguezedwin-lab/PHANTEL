@@ -107,6 +107,11 @@
                     <Label Text="Atención en el local del técnico" TextColor="#F2F2F7" FontAttributes="Bold"/>
                     <Label x:Name="lblLocalDireccion" TextColor="#B0B0B5" FontSize="14"/>
                     <Label x:Name="lblLocalHorario" TextColor="#8E8E93" FontSize="12"/>
+                    <Label Text="Ver ubicación en el mapa" TextColor="#4DA3E0" FontSize="13" FontAttributes="Bold" Margin="0,4,0,0">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnVerUbicacionLocalTapped"/>
+                        </Label.GestureRecognizers>
+                    </Label>
                     <Label Text="Sin costo de traslado." TextColor="#30D158" FontSize="12" FontAttributes="Bold"/>
                 </VerticalStackLayout>
             </Border>

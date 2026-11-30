@@ -35,7 +35,11 @@
             <Label Text="Información Personal *" TextColor="LightGray" FontAttributes="Bold" Margin="0,5,0,0"/>
             <Entry x:Name="entryNombre" Placeholder="Nombre(s) y Apellidos" TextColor="White" PlaceholderColor="Gray" BackgroundColor="#252526"/>
             <Entry x:Name="entryEmail" Placeholder="Correo electrónico" Keyboard="Email" TextColor="White" PlaceholderColor="Gray" BackgroundColor="#252526"/>
-            <Entry x:Name="entryPassword" Placeholder="Contraseña de acceso" IsPassword="True" TextColor="White" PlaceholderColor="Gray" BackgroundColor="#252526"/>
+            <Entry x:Name="entryPassword" Placeholder="Contraseña de acceso" IsPassword="True" TextColor="White" PlaceholderColor="Gray" BackgroundColor="#252526" TextChanged="OnPasswordRegistroChanged"/>
+            <Label x:Name="lblRequisitosPassword"
+                   Text="Mínimo 8 caracteres, con mayúscula, minúscula, número y carácter especial."
+                   FontSize="12"
+                   TextColor="Gray"/>
             <Entry x:Name="entryTelefono" Placeholder="Número telefónico de contacto" Keyboard="Telephone" TextColor="White" PlaceholderColor="Gray" BackgroundColor="#252526"/>
             <Entry x:Name="entryDireccion" Placeholder="Dirección / Colonia o Alcaldía" TextColor="White" PlaceholderColor="Gray" BackgroundColor="#252526"/>
             <Entry x:Name="entryCodigoPostal" 
@@ -94,7 +98,6 @@
                 </Border>
 
                 <Entry x:Name="entryExperiencia" Placeholder="Años de experiencia (Ej. 3 años)" TextColor="White" PlaceholderColor="Gray" BackgroundColor="#252526"/>
-                <Entry x:Name="entryTarifa" Placeholder="Tarifa estimada por servicio ($ MXN)" Keyboard="Numeric" TextColor="White" PlaceholderColor="Gray" BackgroundColor="#252526"/>
 
                 <Label Text="¿Cómo atiendes a tus clientes? *" TextColor="LightGray" FontAttributes="Bold"/>
                 <Border Stroke="#007ACC" StrokeThickness="1" BackgroundColor="#252526" Padding="5,0">
@@ -117,7 +120,7 @@
                 </Border>
 
                 <VerticalStackLayout x:Name="layoutLocal" IsVisible="False" Spacing="12">
-                    <Entry x:Name="entryDireccionLocal" Placeholder="Dirección de tu local (calle, número, colonia) *" TextColor="White" PlaceholderColor="Gray" BackgroundColor="#252526"/>
+                    <Entry x:Name="entryDireccionLocal" Placeholder="Dirección del local (calle, número, colonia, alcaldía) *" TextColor="White" PlaceholderColor="Gray" BackgroundColor="#252526"/>
                     <Entry x:Name="entryHorarioLocal" Placeholder="Horario del local (Ej. Lun a Sáb 10:00 a 19:00)" TextColor="White" PlaceholderColor="Gray" BackgroundColor="#252526"/>
                 </VerticalStackLayout>
 

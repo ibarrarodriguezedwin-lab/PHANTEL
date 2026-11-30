@@ -24,6 +24,7 @@ namespace PHANTEL.Views
         private bool _ignorarSwitch;
         private int _pendientesKyc;
         private int _disputasActivas;
+        private List<SolicitudCita> _citasDinero = new();   // Cliente: citas con dinero retenido o reembolsos
 
         public ConfiguracionPage()
         {
@@ -68,6 +69,18 @@ namespace PHANTEL.Views
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine($"[CONFIG ADMIN CONTADORES]: {ex.Message}");
+                }
+            }
+
+            if (actual.TipoPerfil == "Cliente")
+            {
+                try
+                {
+                    _citasDinero = await _cloud.ObtenerCitasConDineroClienteAsync(actual.Id);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[CONFIG CLIENTE DINERO]: {ex.Message}");
                 }
             }
 
@@ -122,6 +135,18 @@ namespace PHANTEL.Views
                 Fila(T("cfg.cp"), Vacio(u.CodigoPostal), () => EditarCpAsync(u)),
                 Fila(T("cfg.domicilio"), Vacio(u.Direccion), () => EditarDomicilioAsync(u)));
 
+            decimal retenido = _citasDinero
+                .Where(c => c.EstadoPago == "En Custodia (Retenido)" || c.EstadoPago == "Retenido por Disputa")
+                .Sum(c => c.MontoTotalConTraslado);
+            decimal porRecibir = _citasDinero
+                .Where(c => c.MontoReembolsoCliente > 0 && !c.ReembolsoDepositado)
+                .Sum(c => c.MontoReembolsoCliente);
+
+            Seccion(T("cfg.dinero"),
+                Fila(T("cfg.dinero.retenido"), $"${retenido:F2}", null),
+                Fila(T("cfg.reembolsos"), porRecibir > 0 ? $"${porRecibir:F2}" : null, () => VerReembolsosAsync(u)),
+                Fila(T("cfg.cuentareembolso"), TextoCuenta(u), () => EditarCuentaReembolsoAsync(u)));
+
             Seccion(T("cfg.actividad"),
                 Fila(T("cfg.historial"), null, () => Navigation.PushAsync(new MisSolicitudesPage())));
 
@@ -136,7 +161,6 @@ namespace PHANTEL.Views
             var filasPerfil = new List<View>
             {
                 Fila(T("cfg.especialidad"), Vacio(u.Especialidad), null),
-                Fila(T("cfg.tarifa"), $"${u.TarifaPorHora:0.##}", () => EditarTarifaAsync(u)),
                 Fila(T("cfg.experiencia"), Vacio(u.Experiencia), () => EditarExperienciaAsync(u)),
                 Fila(T("cfg.modalidad"), TextoModalidad(u), () => EditarModalidadAsync(u))
             };
@@ -156,7 +180,8 @@ namespace PHANTEL.Views
                 Fila(T("cfg.saldo.custodia"), $"${u.SaldoEnCustodia:F2}", null),
                 Fila(T("cfg.saldo.disponible"), $"${u.SaldoLiberado:F2}", null),
                 Fila(T("cfg.retirar"), null, () => RetirarAsync(u)),
-                Fila(T("cfg.comisiones"), null, () => DisplayAlertAsync(T("cfg.comisiones"), T("cfg.comisiones.msg"), "OK")));
+                Fila(T("cfg.comisiones"), null, () => DisplayAlertAsync(T("cfg.comisiones"), T("cfg.comisiones.msg"), "OK")),
+                Fila(T("cfg.comisionpend"), $"${u.ComisionPendienteEfectivo:F2}", () => DisplayAlertAsync(T("cfg.comisionpend"), T("cfg.comisionpend.msg"), "OK")));
 
             Seccion(T("cfg.cuenta"),
                 Fila(T("cfg.correo"), u.Email, null),
@@ -597,14 +622,6 @@ namespace PHANTEL.Views
                 v => null,
                 (x, v) => x.Experiencia = v, 300);
 
-        private Task EditarTarifaAsync(Usuario u) =>
-            EditarCampoAsync(u, "cfg.tarifa", "cfg.tarifa.msg",
-                u.TarifaPorHora.ToString("0.##", CultureInfo.InvariantCulture),
-                v => decimal.TryParse(v.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var d)
-                     && d >= 1 && d <= 5000 ? null : T("cfg.tarifa.invalido"),
-                (x, v) => x.TarifaPorHora = decimal.Parse(v.Replace(',', '.'), CultureInfo.InvariantCulture),
-                8, Keyboard.Numeric);
-
         private async Task EditarModalidadAsync(Usuario u)
         {
             string domicilio = T("mod.domicilio");
@@ -666,6 +683,94 @@ namespace PHANTEL.Views
             EditarCampoAsync(u, "cfg.horario", "cfg.horario.msg", u.HorarioLocal,
                 v => null,
                 (x, v) => x.HorarioLocal = v, 100);
+
+        private static string TextoCuenta(Usuario u)
+        {
+            string clabe = u.ClabeInterbancaria ?? string.Empty;
+            return clabe.Length >= 4 ? $"•••• {clabe.Substring(clabe.Length - 4)}" : "—";
+        }
+
+        private static string LineaReembolso(SolicitudCita c)
+        {
+            string estado;
+            if (c.ReembolsoDepositado)
+            {
+                estado = T("cfg.reembolso.dep");
+                if (c.FechaReembolso.HasValue)
+                    estado += " (" + c.FechaReembolso.Value.ToString("dd/MM/yyyy") + ")";
+            }
+            else
+            {
+                estado = T("cfg.reembolso.pend");
+            }
+
+            return $"{T("cfg.cita")} #{c.Id}: ${c.MontoReembolsoCliente:F2} MXN, {estado}";
+        }
+
+        private async Task VerReembolsosAsync(Usuario u)
+        {
+            var reembolsos = _citasDinero.Where(c => c.MontoReembolsoCliente > 0).ToList();
+            if (reembolsos.Count == 0)
+            {
+                await DisplayAlertAsync(T("cfg.reembolsos"), T("cfg.reembolsos.vacio"), "OK");
+                return;
+            }
+
+            string resumen = string.Join("\n\n", reembolsos.Select(LineaReembolso));
+
+            if (string.IsNullOrWhiteSpace(u.ClabeInterbancaria) && reembolsos.Any(c => !c.ReembolsoDepositado))
+                resumen += "\n\n" + T("cfg.reembolsos.nota");
+
+            await DisplayAlertAsync(T("cfg.reembolsos"), resumen, T("cfg.cerrarventana"));
+        }
+
+        private async Task EditarCuentaReembolsoAsync(Usuario u)
+        {
+            string? titular = await DisplayPromptAsync(
+                T("cfg.cuentareembolso"), T("cfg.titular.msg"),
+                accept: T("cfg.guardar"), cancel: T("cfg.cancelar"),
+                initialValue: u.TitularCuenta, maxLength: 80);
+
+            if (titular == null) return;
+            titular = titular.Trim();
+            if (titular.Length < 5)
+            {
+                await DisplayAlertAsync(T("cfg.atencion"), T("cfg.titular.invalido"), "OK");
+                return;
+            }
+
+            string? clabe = await DisplayPromptAsync(
+                T("cfg.cuentareembolso"), T("cfg.clabe.msg"),
+                accept: T("cfg.guardar"), cancel: T("cfg.cancelar"),
+                initialValue: u.ClabeInterbancaria, maxLength: 18, keyboard: Keyboard.Numeric);
+
+            if (clabe == null) return;
+            clabe = clabe.Trim();
+            if (clabe.Length != 18 || !clabe.All(char.IsDigit))
+            {
+                await DisplayAlertAsync(T("cfg.atencion"), T("cfg.clabe.invalida"), "OK");
+                return;
+            }
+
+            string titularFinal = titular;
+            string clabeFinal = clabe;
+
+            bool ok = await _svc.ActualizarUsuarioAsync(u.Email, x =>
+            {
+                x.TitularCuenta = titularFinal;
+                x.ClabeInterbancaria = clabeFinal;
+            });
+
+            if (!ok)
+            {
+                await DisplayAlertAsync(T("cfg.atencion"), T("cfg.error"), "OK");
+                return;
+            }
+
+            u.TitularCuenta = titularFinal;
+            u.ClabeInterbancaria = clabeFinal;
+            await ReconstruirAsync();
+        }
 
         private async Task EditarCpAsync(Usuario u)
         {
@@ -768,10 +873,10 @@ namespace PHANTEL.Views
         private async Task CambiarPasswordAsync(Usuario u)
         {
             var valores = await PedirClavesAsync(
-                T("cfg.password"), null,
+                T("cfg.password"), T("cfg.pass.reglas"),
                 new[] { T("cfg.pass.actual"), T("cfg.pass.nueva"), T("cfg.pass.repite") },
                 v => string.IsNullOrEmpty(v[0]) ? T("cfg.pass.vacia")
-                   : v[1].Length < 6 ? T("cfg.pass.corta")
+                   : !PasswordPolicy.EsValida(v[1]) ? T("cfg.pass.reglas")
                    : v[1] != v[2] ? T("cfg.pass.noigual")
                    : null);
 
@@ -854,7 +959,14 @@ namespace PHANTEL.Views
 
         private async Task EliminarCuentaAsync(Usuario u)
         {
-            if (u.TipoPerfil == "Técnico" && (u.SaldoEnCustodia > 0 || u.SaldoLiberado > 0))
+            bool tecnicoConSaldo = u.TipoPerfil == "Técnico" &&
+                (u.SaldoEnCustodia > 0 || u.SaldoLiberado > 0 || u.ComisionPendienteEfectivo > 0);
+            bool clienteConDinero = u.TipoPerfil == "Cliente" && _citasDinero.Any(c =>
+                c.EstadoPago == "En Custodia (Retenido)" ||
+                c.EstadoPago == "Retenido por Disputa" ||
+                (c.MontoReembolsoCliente > 0 && !c.ReembolsoDepositado));
+
+            if (tecnicoConSaldo || clienteConDinero)
             {
                 await DisplayAlertAsync(T("cfg.eliminar"), T("cfg.eliminar.saldo"), "OK");
                 return;

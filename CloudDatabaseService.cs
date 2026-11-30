@@ -386,6 +386,13 @@ namespace PHANTEL.Services
                         .Child("Estado")
                         .PutAsync($"\"{nuevoEstado}\"");
                     InvalidarCacheSolicitudes();
+
+                    if (nuevoEstado == "Finalizada"
+                        && citaTarget.Object.MetodoPago == "Efectivo"
+                        && !citaTarget.Object.ComisionEfectivoRegistrada)
+                    {
+                        await RegistrarComisionEfectivoAsync(citaTarget);
+                    }
                 }
             }
             catch (Exception ex)
@@ -601,6 +608,7 @@ namespace PHANTEL.Services
                 if (citaTarget != null)
                 {
                     citaTarget.Object.EstadoPago = "En Custodia (Retenido)";
+                    citaTarget.Object.MetodoPago = "Transferencia";
                     citaTarget.Object.ReferenciaTransferencia = referencia;
                     citaTarget.Object.ComprobantePagoBase64 = comprobanteBase64;
                     await _firebase.Child("Solicitudes").Child(citaTarget.Key).PutAsync(citaTarget.Object);
@@ -676,7 +684,9 @@ namespace PHANTEL.Services
                             tecNode.Object.Id = Math.Abs(tecNode.Key.GetHashCode());
 
                         tecNode.Object.SaldoEnCustodia = Math.Max(0m, tecNode.Object.SaldoEnCustodia - totalBruto);
-                        tecNode.Object.SaldoLiberado += netoTecnico;
+                        decimal descuentoComision = Math.Min(tecNode.Object.ComisionPendienteEfectivo, netoTecnico);
+                        tecNode.Object.SaldoLiberado += netoTecnico - descuentoComision;
+                        tecNode.Object.ComisionPendienteEfectivo -= descuentoComision;
                         await _firebase.Child("Usuarios").Child(tecNode.Key).PutAsync(tecNode.Object);
                         InvalidarCacheUsuarios();
                     }
@@ -784,6 +794,8 @@ namespace PHANTEL.Services
                 citaTarget.Object.MontoNetoTecnico = netoFinalTecnico;
                 citaTarget.Object.PenalizacionAplicada = montoReembolsadoCliente + multaDisputa5Porciento;
                 citaTarget.Object.DictamenAdmin = resolucionTexto;
+                citaTarget.Object.MontoReembolsoCliente = montoReembolsadoCliente;
+                citaTarget.Object.ReembolsoDepositado = false;
 
                 citaTarget.Object.EstadoPago = montoLiberadoTecnico > 0
                     ? "Fondos Liquidados (Cerrado)"
@@ -957,6 +969,176 @@ namespace PHANTEL.Services
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[FIREBASE ERROR DICTAMINAR KYC]: {ex.Message}");
+                return false;
+            }
+        }
+
+        // --- 7B. PAGO EN EFECTIVO, DINERO RETENIDO Y REEMBOLSOS ---
+        public async Task<bool> RegistrarPagoEfectivoAsync(int citaId)
+        {
+            try
+            {
+                var solicitudes = await _firebase.Child("Solicitudes").OnceAsync<SolicitudCita>();
+                var citaTarget = solicitudes.FirstOrDefault(s => s.Object.Id == citaId || Math.Abs(s.Key.GetHashCode()) == citaId);
+
+                if (citaTarget == null || citaTarget.Object.EstadoPago != "Cotizado")
+                    return false;
+
+                citaTarget.Object.MetodoPago = "Efectivo";
+                citaTarget.Object.EstadoPago = "Pago en Efectivo";
+                citaTarget.Object.AceptoRiesgoEfectivo = true;
+                citaTarget.Object.FechaAceptoEfectivo = DateTime.Now;
+
+                await _firebase.Child("Solicitudes").Child(citaTarget.Key).PutAsync(citaTarget.Object);
+                InvalidarCacheSolicitudes();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[FIREBASE ERROR PAGO EFECTIVO]: {ex.Message}");
+                return false;
+            }
+        }
+
+        // PHANTEL no recibe el dinero en efectivo, así que su 3% queda como deuda del técnico
+        // y se descuenta del siguiente pago liberado.
+        private async Task RegistrarComisionEfectivoAsync(FirebaseObject<SolicitudCita> citaNodo)
+        {
+            try
+            {
+                decimal comision = Math.Round(citaNodo.Object.MontoPresupuesto * 0.03m, 2);
+
+                citaNodo.Object.Estado = "Finalizada";
+                citaNodo.Object.ComisionEfectivoRegistrada = true;
+                citaNodo.Object.PorcentajeComisionAplicado = 0.03m;
+                citaNodo.Object.MontoComisionPhantel = comision;
+                citaNodo.Object.MontoNetoTecnico = citaNodo.Object.MontoTotalConTraslado - comision;
+                citaNodo.Object.EstadoPago = "Pago en Efectivo (Cerrado)";
+
+                await _firebase.Child("Solicitudes").Child(citaNodo.Key).PutAsync(citaNodo.Object);
+                InvalidarCacheSolicitudes();
+
+                if (comision <= 0) return;
+
+                var usuarios = await _firebase.Child("Usuarios").OnceAsync<Usuario>();
+                var tecNode = usuarios.FirstOrDefault(u =>
+                    u.Object != null &&
+                    (
+                        (citaNodo.Object.TecnicoId != 0 && u.Object.Id == citaNodo.Object.TecnicoId) ||
+                        (!string.IsNullOrWhiteSpace(citaNodo.Object.TecnicoEmail) &&
+                         u.Object.Email.Trim().ToLower() == citaNodo.Object.TecnicoEmail.Trim().ToLower())
+                    ));
+
+                if (tecNode != null)
+                {
+                    if (tecNode.Object.Id == 0)
+                        tecNode.Object.Id = Math.Abs(tecNode.Key.GetHashCode());
+
+                    tecNode.Object.ComisionPendienteEfectivo += comision;
+                    await _firebase.Child("Usuarios").Child(tecNode.Key).PutAsync(tecNode.Object);
+                    InvalidarCacheUsuarios();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[FIREBASE ERROR COMISION EFECTIVO]: {ex.Message}");
+            }
+        }
+
+        // Citas del cliente con dinero en custodia o con reembolso (para su pantalla de configuración)
+        public async Task<List<SolicitudCita>> ObtenerCitasConDineroClienteAsync(int clienteId)
+        {
+            try
+            {
+                var todas = await _firebase.Child("Solicitudes").OnceAsync<SolicitudCita>();
+                return todas
+                    .Where(s => s.Object != null)
+                    .Select(s =>
+                    {
+                        var c = s.Object;
+                        if (c.Id == 0) c.Id = Math.Abs(s.Key.GetHashCode());
+                        return c;
+                    })
+                    .Where(c => c.ClienteId == clienteId &&
+                                (c.EstadoPago == "En Custodia (Retenido)" ||
+                                 c.EstadoPago == "Retenido por Disputa" ||
+                                 c.MontoReembolsoCliente > 0))
+                    .OrderByDescending(c => c.FechaCreacion)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[FIREBASE ERROR DINERO CLIENTE]: {ex.Message}");
+                return new List<SolicitudCita>();
+            }
+        }
+
+        // Para el administrador: reembolsos aprobados que todavía no se depositan
+        public async Task<List<ReembolsoPendienteItem>> ObtenerReembolsosPendientesAsync()
+        {
+            try
+            {
+                var solicitudes = await _firebase.Child("Solicitudes").OnceAsync<SolicitudCita>();
+                var pendientes = solicitudes
+                    .Where(s => s.Object != null && s.Object.MontoReembolsoCliente > 0 && !s.Object.ReembolsoDepositado)
+                    .Select(s =>
+                    {
+                        var c = s.Object;
+                        if (c.Id == 0) c.Id = Math.Abs(s.Key.GetHashCode());
+                        return c;
+                    })
+                    .ToList();
+
+                if (pendientes.Count == 0) return new List<ReembolsoPendienteItem>();
+
+                var usuarios = await ObtenerTodosUsuariosConCacheAsync();
+
+                return pendientes
+                    .Select(c =>
+                    {
+                        var cli = usuarios.FirstOrDefault(u => u.Id == c.ClienteId);
+                        return new ReembolsoPendienteItem
+                        {
+                            SolicitudId = c.Id,
+                            ClienteId = c.ClienteId,
+                            ClienteNombre = cli?.Nombre ?? $"Cliente #{c.ClienteId}",
+                            Telefono = cli?.Telefono ?? string.Empty,
+                            Monto = c.MontoReembolsoCliente,
+                            Titular = cli?.TitularCuenta ?? string.Empty,
+                            Clabe = cli?.ClabeInterbancaria ?? string.Empty
+                        };
+                    })
+                    .OrderBy(r => r.SolicitudId)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[FIREBASE ERROR REEMBOLSOS PENDIENTES]: {ex.Message}");
+                return new List<ReembolsoPendienteItem>();
+            }
+        }
+
+        public async Task<bool> MarcarReembolsoDepositadoAsync(int citaId, string referencia)
+        {
+            try
+            {
+                var solicitudes = await _firebase.Child("Solicitudes").OnceAsync<SolicitudCita>();
+                var citaTarget = solicitudes.FirstOrDefault(s => s.Object.Id == citaId || Math.Abs(s.Key.GetHashCode()) == citaId);
+
+                if (citaTarget == null || citaTarget.Object.MontoReembolsoCliente <= 0)
+                    return false;
+
+                citaTarget.Object.ReembolsoDepositado = true;
+                citaTarget.Object.ReferenciaReembolso = referencia.Trim();
+                citaTarget.Object.FechaReembolso = DateTime.Now;
+
+                await _firebase.Child("Solicitudes").Child(citaTarget.Key).PutAsync(citaTarget.Object);
+                InvalidarCacheSolicitudes();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[FIREBASE ERROR REEMBOLSO DEPOSITADO]: {ex.Message}");
                 return false;
             }
         }

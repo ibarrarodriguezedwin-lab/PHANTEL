@@ -16,7 +16,7 @@ namespace PHANTEL.Models
         public string Direccion { get; set; } = string.Empty;
         public string CodigoPostal { get; set; } = string.Empty;
         public string Experiencia { get; set; } = string.Empty;
-        public decimal TarifaPorHora { get; set; }
+        public decimal TarifaPorHora { get; set; }   // Ya no se usa: el precio se cotiza por trabajo (se conserva por compatibilidad)
 
         public double Latitud { get; set; }
         public double Longitud { get; set; }
@@ -35,7 +35,9 @@ namespace PHANTEL.Models
         public string HorarioLocal { get; set; } = string.Empty;
 
         // --- CONTROL FINANCIERO, COMISIONES, AVISOS Y SUSPENSIÓN ---
-        public string ClabeInterbancaria { get; set; } = string.Empty;
+        public string ClabeInterbancaria { get; set; } = string.Empty;   // Técnico: retiros. Cliente: reembolsos
+        public string TitularCuenta { get; set; } = string.Empty;        // Titular de la CLABE
+        public decimal ComisionPendienteEfectivo { get; set; } = 0m;     // Técnico: 3% de trabajos cobrados en efectivo
         public decimal SaldoEnCustodia { get; set; } = 0m;
         public decimal SaldoLiberado { get; set; } = 0m;
         public int ReportesAcumulados { get; set; } = 0;
@@ -65,6 +67,10 @@ namespace PHANTEL.Models
         [Ignore]
         [Newtonsoft.Json.JsonIgnore]
         public bool AtiendeLocal => Modalidad == "Local" || Modalidad == "Ambos";
+
+        [Ignore]
+        [Newtonsoft.Json.JsonIgnore]
+        public bool TieneUbicacionLocal => AtiendeLocal && !string.IsNullOrWhiteSpace(DireccionLocal);
 
         [Ignore]
         [Newtonsoft.Json.JsonIgnore]
@@ -156,6 +162,18 @@ namespace PHANTEL.Models
         public string ComprobantePagoBase64 { get; set; } = string.Empty;
         public decimal PenalizacionAplicada { get; set; } = 0m;
 
+        // --- MÉTODO DE PAGO ---
+        public string MetodoPago { get; set; } = string.Empty;           // "Transferencia" o "Efectivo"
+        public bool AceptoRiesgoEfectivo { get; set; } = false;          // El cliente aceptó que PHANTEL no responde por pagos en efectivo
+        public DateTime? FechaAceptoEfectivo { get; set; }
+        public bool ComisionEfectivoRegistrada { get; set; } = false;
+
+        // --- REEMBOLSO AL CLIENTE (se deposita por transferencia manual) ---
+        public decimal MontoReembolsoCliente { get; set; } = 0m;
+        public bool ReembolsoDepositado { get; set; } = false;
+        public string ReferenciaReembolso { get; set; } = string.Empty;
+        public DateTime? FechaReembolso { get; set; }
+
         // --- PROPIEDADES PARA DISPUTAS Y REPORTE PRIVADO ---
         public bool EnDisputa { get; set; } = false;
         public bool ResueltaPorAdmin { get; set; } = false;
@@ -190,6 +208,32 @@ namespace PHANTEL.Models
         [Newtonsoft.Json.JsonIgnore]
         public decimal MontoTotalConTraslado => TarifaTraslado + MontoPresupuesto;
 
+        [Ignore]
+        [Newtonsoft.Json.JsonIgnore]
+        public bool EsPagoEfectivo => MetodoPago == "Efectivo";
+
+        [Ignore]
+        [Newtonsoft.Json.JsonIgnore]
+        public bool TieneMetodoPago => !string.IsNullOrWhiteSpace(MetodoPago);
+
+        [Ignore]
+        [Newtonsoft.Json.JsonIgnore]
+        public string TextoMetodoPago => MetodoPago == "Efectivo"
+            ? "Pago en efectivo: cóbralo directamente al cliente"
+            : "Pago protegido por PHANTEL (transferencia)";
+
+        [Ignore]
+        [Newtonsoft.Json.JsonIgnore]
+        public bool TieneReembolso => MontoReembolsoCliente > 0;
+
+        [Ignore]
+        [Newtonsoft.Json.JsonIgnore]
+        public string TextoReembolso => !TieneReembolso
+            ? string.Empty
+            : (ReembolsoDepositado
+                ? $"Reembolso de ${MontoReembolsoCliente:F2} MXN depositado"
+                : $"Reembolso de ${MontoReembolsoCliente:F2} MXN pendiente de depósito");
+
         // --- VISIBILIDAD DE BOTONES DEL CLIENTE ---
         [Ignore]
         [Newtonsoft.Json.JsonIgnore]
@@ -197,7 +241,7 @@ namespace PHANTEL.Models
 
         [Ignore]
         [Newtonsoft.Json.JsonIgnore]
-        public bool MostrarBotonReportar => (Estado == "Finalizada" || EstadoPago == "En Custodia (Retenido)") && !ResueltaPorAdmin && !EnDisputa;
+        public bool MostrarBotonReportar => (Estado == "Finalizada" || EstadoPago == "En Custodia (Retenido)") && !ResueltaPorAdmin && !EnDisputa && MetodoPago != "Efectivo";
 
         // --- VISIBILIDAD DE BOTONES DEL TÉCNICO ---
         // 1. Pendiente: solo Aceptar o Rechazar
@@ -292,5 +336,23 @@ namespace PHANTEL.Models
         public string Detalle { get; set; } = string.Empty;
         public DateTime Fecha { get; set; }
         public string EstadoRevision { get; set; } = "Pendiente";
+    }
+
+    // Reembolso aprobado por Administración que falta depositar al cliente
+    public class ReembolsoPendienteItem
+    {
+        public int SolicitudId { get; set; }
+        public int ClienteId { get; set; }
+        public string ClienteNombre { get; set; } = string.Empty;
+        public string Telefono { get; set; } = string.Empty;
+        public decimal Monto { get; set; }
+        public string Titular { get; set; } = string.Empty;
+        public string Clabe { get; set; } = string.Empty;
+
+        public bool TieneCuenta => !string.IsNullOrWhiteSpace(Clabe);
+        public string TextoMonto => $"${Monto:F2} MXN";
+        public string TextoCuenta => TieneCuenta
+            ? $"Titular: {(string.IsNullOrWhiteSpace(Titular) ? "sin registrar" : Titular)}\nCLABE: {Clabe}"
+            : "El cliente aún no registró su CLABE";
     }
 }

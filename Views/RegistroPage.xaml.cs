@@ -1,3 +1,4 @@
+using PHANTEL.Helpers;
 using PHANTEL.Models;
 using PHANTEL.Services;
 
@@ -45,6 +46,13 @@ namespace PHANTEL.Views
             if (!email.Contains("@") || !email.Contains("."))
             {
                 MostrarError("Por favor ingresa un correo electrónico válido.");
+                return;
+            }
+
+            string? errorPassword = PasswordPolicy.Validar(pass);
+            if (errorPassword != null)
+            {
+                MostrarError(errorPassword);
                 return;
             }
 
@@ -113,8 +121,6 @@ namespace PHANTEL.Views
             {
                 nuevoUsuario.Especialidad = pickerEspecialidad.SelectedItem?.ToString() ?? "Técnico General";
                 nuevoUsuario.Experiencia = entryExperiencia.Text?.Trim() ?? "1 año";
-                decimal.TryParse(entryTarifa.Text, out decimal tarifa);
-                nuevoUsuario.TarifaPorHora = tarifa > 0 ? tarifa : 150m;
 
                 nuevoUsuario.Modalidad = pickerModalidad.SelectedIndex switch
                 {
@@ -156,6 +162,31 @@ namespace PHANTEL.Views
         {
             // Local o Ambos: pedir la dirección del local
             layoutLocal.IsVisible = pickerModalidad.SelectedIndex >= 1;
+        }
+
+        private void OnPasswordRegistroChanged(object? sender, TextChangedEventArgs e)
+        {
+            string texto = e.NewTextValue ?? string.Empty;
+
+            if (texto.Length == 0)
+            {
+                lblRequisitosPassword.FormattedText = null;
+                lblRequisitosPassword.Text = PasswordPolicy.Reglas;
+                lblRequisitosPassword.TextColor = Colors.Gray;
+                return;
+            }
+
+            var formato = new FormattedString();
+            foreach (var (requisito, cumple) in PasswordPolicy.Evaluar(texto))
+            {
+                formato.Spans.Add(new Span
+                {
+                    Text = (cumple ? "✓ " : "✗ ") + requisito + "\n",
+                    TextColor = cumple ? Color.FromArgb("#30D158") : Color.FromArgb("#FF6B6B")
+                });
+            }
+
+            lblRequisitosPassword.FormattedText = formato;
         }
 
         private void MostrarError(string mensaje)

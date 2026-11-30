@@ -152,7 +152,7 @@
                               WidthRequest="16"
                               HeightRequest="16"
                               VerticalOptions="Center"/>
-                        <Label Text="Pagar por Transferencia (En Custodia)"
+                        <Label Text="Pagar (elegir método)"
                                TextColor="#121212"
                                FontAttributes="Bold"
                                FontSize="13"

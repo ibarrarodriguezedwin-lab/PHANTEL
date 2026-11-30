@@ -86,6 +86,11 @@ namespace PHANTEL.Views
             }
         }
 
+        private async void OnVerUbicacionLocalTapped(object? sender, TappedEventArgs e)
+        {
+            await MapaHelper.AbrirLocalAsync(_tecnico);
+        }
+
         private void OnModalidadDomicilioClicked(object sender, EventArgs e) => AplicarModalidad("Domicilio");
 
         private void OnModalidadLocalClicked(object sender, EventArgs e) => AplicarModalidad("Local");

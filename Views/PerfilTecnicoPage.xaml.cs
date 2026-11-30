@@ -22,6 +22,12 @@ namespace PHANTEL.Views
 
             Title = soloLectura ? Textos.T("cfg.resenas") : "Perfil del técnico";
             panelSolicitar.IsVisible = !soloLectura;
+
+            if (!string.IsNullOrWhiteSpace(tecnico.HorarioLocal))
+            {
+                lblHorarioLocal.Text = $"Horario: {tecnico.HorarioLocal}";
+                lblHorarioLocal.IsVisible = true;
+            }
         }
 
         protected override async void OnAppearing()
@@ -54,6 +60,11 @@ namespace PHANTEL.Views
                 lblEstrellasResumen.Text = "☆☆☆☆☆";
                 lblTotalResenas.Text = "Aún sin reseñas";
             }
+        }
+
+        private async void OnVerUbicacionTapped(object? sender, TappedEventArgs e)
+        {
+            await MapaHelper.AbrirLocalAsync(_tecnico);
         }
 
         private async void OnSolicitarClicked(object sender, EventArgs e)

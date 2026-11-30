@@ -64,6 +64,25 @@
                     </Border>
                 </Grid>
 
+                <!-- Acceso a la configuración de la cuenta -->
+                <Border Stroke="#2C2C2E"
+                        StrokeThickness="1"
+                        BackgroundColor="#252528"
+                        HeightRequest="42">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12"/>
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnAbrirConfiguracionAdminTapped"/>
+                    </Border.GestureRecognizers>
+                    <Label Text="Configuración de la cuenta"
+                           TextColor="#F2F2F7"
+                           FontAttributes="Bold"
+                           FontSize="13"
+                           HorizontalOptions="Center"
+                           VerticalOptions="Center"/>
+                </Border>
+
                 <!-- Acceso directo a Validación de Identidad (KYC) -->
                 <Border StrokeThickness="0"
                         BackgroundColor="#0088FF"
@@ -287,6 +306,93 @@
                                                     BorderWidth="1"
                                                     BackgroundColor="#22181A"
                                                     TextColor="#FF6B6B"
+                                                    FontAttributes="Bold"
+                                                    FontSize="12"
+                                                    CornerRadius="10"
+                                                    HeightRequest="40"
+                                                    Padding="0"/>
+                                        </Grid>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+
+                <!-- SECCIÓN 3: REEMBOLSOS A CLIENTES POR DEPOSITAR -->
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Reembolsos por depositar (Clientes)"
+                           FontAttributes="Bold"
+                           FontSize="15"
+                           TextColor="#F2F2F7"/>
+
+                    <CollectionView x:Name="listReembolsos" SelectionMode="None">
+                        <CollectionView.EmptyView>
+                            <Border Stroke="#2C2C2E"
+                                    StrokeThickness="1"
+                                    BackgroundColor="#1C1C1E"
+                                    Padding="16">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="14"/>
+                                </Border.StrokeShape>
+                                <Label Text="No hay reembolsos pendientes de depositar."
+                                       FontSize="12"
+                                       TextColor="#8E8E93"
+                                       HorizontalOptions="Center"/>
+                            </Border>
+                        </CollectionView.EmptyView>
+
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Stroke="#2C2C2E"
+                                        StrokeThickness="1"
+                                        Padding="16"
+                                        Margin="0,5"
+                                        BackgroundColor="#1C1C1E">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="16"/>
+                                    </Border.StrokeShape>
+                                    <VerticalStackLayout Spacing="8">
+                                        <Grid ColumnDefinitions="*, Auto">
+                                            <Label Text="{Binding ClienteNombre}"
+                                                   FontAttributes="Bold"
+                                                   FontSize="14"
+                                                   TextColor="#F2F2F7"/>
+                                            <Label Grid.Column="1"
+                                                   Text="{Binding TextoMonto}"
+                                                   FontAttributes="Bold"
+                                                   FontSize="14"
+                                                   TextColor="#30D158"/>
+                                        </Grid>
+
+                                        <Label Text="{Binding SolicitudId, StringFormat='Cita #{0}'}"
+                                               TextColor="#8E8E93"
+                                               FontSize="12"/>
+                                        <Label Text="{Binding TextoCuenta}"
+                                               TextColor="#D1D1D6"
+                                               FontSize="13"/>
+
+                                        <Grid ColumnDefinitions="*, *" ColumnSpacing="10" Margin="0,4,0,0">
+                                            <Button Grid.Column="0"
+                                                    Text="Contactar cliente"
+                                                    CommandParameter="{Binding .}"
+                                                    Clicked="OnContactarClienteReembolsoClicked"
+                                                    BorderColor="#38383C"
+                                                    BorderWidth="1"
+                                                    BackgroundColor="#252528"
+                                                    TextColor="#F2F2F7"
+                                                    FontAttributes="Bold"
+                                                    FontSize="12"
+                                                    CornerRadius="10"
+                                                    HeightRequest="40"
+                                                    Padding="0"/>
+
+                                            <Button Grid.Column="1"
+                                                    Text="Marcar depositado"
+                                                    CommandParameter="{Binding .}"
+                                                    Clicked="OnMarcarReembolsoDepositadoClicked"
+                                                    BackgroundColor="#0088FF"
+                                                    TextColor="White"
                                                     FontAttributes="Bold"
                                                     FontSize="12"
                                                     CornerRadius="10"
