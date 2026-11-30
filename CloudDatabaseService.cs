@@ -607,10 +607,16 @@ namespace PHANTEL.Services
 
                 if (citaTarget != null)
                 {
+                    string pinGenerado = Random.Shared.Next(1000, 10000).ToString();
+
                     citaTarget.Object.EstadoPago = "En Custodia (Retenido)";
                     citaTarget.Object.MetodoPago = "Transferencia";
                     citaTarget.Object.ReferenciaTransferencia = referencia;
                     citaTarget.Object.ComprobantePagoBase64 = comprobanteBase64;
+                    citaTarget.Object.PinSeguridadServicio = pinGenerado;
+                    citaTarget.Object.PinVerificadoPorTecnico = false;
+                    citaTarget.Object.FechaLiberacionCustodiaEstimada = DateTime.Now.AddHours(48);
+
                     await _firebase.Child("Solicitudes").Child(citaTarget.Key).PutAsync(citaTarget.Object);
                     InvalidarCacheSolicitudes();
 
@@ -698,6 +704,40 @@ namespace PHANTEL.Services
             {
                 System.Diagnostics.Debug.WriteLine($"[FIREBASE ERROR LIBERAR PAGO]: {ex.Message}");
                 return false;
+            }
+        }
+
+        public async Task<(bool Exito, string Mensaje)> ValidarPinYLiberarPagoAsync(int citaId, string pinIngresado)
+        {
+            try
+            {
+                var solicitudes = await _firebase.Child("Solicitudes").OnceAsync<SolicitudCita>();
+                var citaTarget = solicitudes.FirstOrDefault(s => s.Object.Id == citaId || Math.Abs(s.Key.GetHashCode()) == citaId);
+
+                if (citaTarget == null)
+                    return (false, "No se encontró la solicitud.");
+
+                if (citaTarget.Object.EnDisputa || citaTarget.Object.ResueltaPorAdmin)
+                    return (false, "Esta cita tiene una disputa abierta o ya fue resuelta por Administración.");
+
+                if (string.IsNullOrWhiteSpace(citaTarget.Object.PinSeguridadServicio))
+                    return (false, "Esta cita no tiene un PIN de seguridad asignado.");
+
+                if (citaTarget.Object.PinSeguridadServicio.Trim() != pinIngresado.Trim())
+                    return (false, "El PIN de 4 dígitos es incorrecto. Pídele al cliente su código de seguridad.");
+
+                citaTarget.Object.PinVerificadoPorTecnico = true;
+                citaTarget.Object.FechaVerificacionPin = DateTime.Now;
+                await _firebase.Child("Solicitudes").Child(citaTarget.Key).PutAsync(citaTarget.Object);
+
+                bool liberado = await LiberarPagoATecnicoAsync(citaId);
+                return liberado
+                    ? (true, "PIN verificado correctamente. El pago en custodia ha sido liberado a tu saldo disponible.")
+                    : (false, "No se pudo liberar el saldo en custodia.");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Error al verificar PIN: {ex.Message}");
             }
         }
 
@@ -829,7 +869,7 @@ namespace PHANTEL.Services
                         tecNode.Object.AjusteReputacion -= 0.5;
                     }
 
-                    if (suspenderTecnico)
+                    if (suspenderTecnico || tecNode.Object.ReportesAcumulados >= 3)
                     {
                         tecNode.Object.CuentaSuspendida = true;
                         tecNode.Object.MotivoSuspension = $"Cita #{citaId}: {resolucionTexto} ({DateTime.Now:dd/MM/yyyy HH:mm})";
@@ -1223,9 +1263,16 @@ namespace PHANTEL.Services
 
                 if (nodo == null) return false;
 
+                nodo.Object.ReportesAcumulados += 1;
                 nodo.Object.TieneAvisoConducta = true;
-                nodo.Object.MensajeAvisoConducta = mensajeAviso.Trim();
+                nodo.Object.MensajeAvisoConducta = $"{mensajeAviso.Trim()} (Reporte {nodo.Object.ReportesAcumulados}/3)";
                 nodo.Object.FechaAvisoConducta = DateTime.Now;
+
+                if (nodo.Object.ReportesAcumulados >= 3)
+                {
+                    nodo.Object.CuentaSuspendida = true;
+                    nodo.Object.MotivoSuspension = $"Suspensión automática por acumular 3 reportes de conducta ({DateTime.Now:dd/MM/yyyy HH:mm}). Último motivo: {mensajeAviso.Trim()}";
+                }
 
                 await _firebase.Child("Usuarios").Child(nodo.Key).PutAsync(nodo.Object);
                 InvalidarCacheUsuarios();

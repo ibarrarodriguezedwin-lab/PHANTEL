@@ -143,7 +143,7 @@ namespace PHANTEL.Views
                 .Sum(c => c.MontoReembolsoCliente);
 
             Seccion(T("cfg.dinero"),
-                Fila(T("cfg.dinero.retenido"), $"${retenido:F2}", null),
+                Fila(T("cfg.dinero.retenido"), $"${retenido:F2}", () => VerDetalleCustodiaAsync(u, esTecnico: false)),
                 Fila(T("cfg.reembolsos"), porRecibir > 0 ? $"${porRecibir:F2}" : null, () => VerReembolsosAsync(u)),
                 Fila(T("cfg.cuentareembolso"), TextoCuenta(u), () => EditarCuentaReembolsoAsync(u)));
 
@@ -177,7 +177,7 @@ namespace PHANTEL.Views
             Seccion(T("cfg.perfilpro"), filasPerfil.ToArray());
 
             Seccion(T("cfg.pagos"),
-                Fila(T("cfg.saldo.custodia"), $"${u.SaldoEnCustodia:F2}", null),
+                Fila(T("cfg.saldo.custodia"), $"${u.SaldoEnCustodia:F2}", () => VerDetalleCustodiaAsync(u, esTecnico: true)),
                 Fila(T("cfg.saldo.disponible"), $"${u.SaldoLiberado:F2}", null),
                 Fila(T("cfg.retirar"), null, () => RetirarAsync(u)),
                 Fila(T("cfg.comisiones"), null, () => DisplayAlertAsync(T("cfg.comisiones"), T("cfg.comisiones.msg"), "OK")),
@@ -705,6 +705,54 @@ namespace PHANTEL.Views
             }
 
             return $"{T("cfg.cita")} #{c.Id}: ${c.MontoReembolsoCliente:F2} MXN, {estado}";
+        }
+
+        private async Task VerDetalleCustodiaAsync(Usuario u, bool esTecnico)
+        {
+            var todas = await _cloud.ObtenerSolicitudesPorUsuarioAsync(u.Id, esTecnico);
+            var retenidas = todas
+                .Where(c => (esTecnico
+                                ? (c.TecnicoId == u.Id || string.Equals(c.TecnicoEmail, u.Email, StringComparison.OrdinalIgnoreCase))
+                                : c.ClienteId == u.Id)
+                            && (c.EstadoPago == "En Custodia (Retenido)" || c.EstadoPago == "Retenido por Disputa"))
+                .OrderByDescending(c => c.FechaCreacion)
+                .ToList();
+
+            if (retenidas.Count == 0)
+            {
+                await DisplayAlertAsync(
+                    "Saldo en Custodia",
+                    "No tienes fondos retenidos en este momento.\n\n" +
+                    "• Cuando un cliente paga por transferencia SPEI, el dinero queda protegido aquí.\n" +
+                    "• Se libera en cuanto el cliente entrega su PIN de 4 dígitos al terminar el servicio (o en un plazo máximo de 48 horas si no hay disputa abierta).",
+                    "Entendido");
+                return;
+            }
+
+            var lineas = retenidas.Select(c =>
+            {
+                DateTime limite = c.FechaLiberacionCustodiaEstimada ?? c.FechaCreacion.AddHours(48);
+                string estado = c.EnDisputa || c.EstadoPago == "Retenido por Disputa"
+                    ? "CONGELADO POR DISPUTA (en revisión de Administración)"
+                    : $"Se libera al validar PIN de cierre o máximo el {limite:dd/MM/yyyy HH:mm} hrs";
+
+                decimal montoMostrar = esTecnico
+                    ? (c.MontoNetoTecnico > 0 ? c.MontoNetoTecnico : c.MontoTotalConTraslado)
+                    : c.MontoTotalConTraslado;
+
+                string infoPin = !esTecnico && !string.IsNullOrWhiteSpace(c.PinSeguridadServicio)
+                    ? $"\n  PIN de entrega: {c.PinSeguridadServicio}"
+                    : string.Empty;
+
+                return $"• Cita #{c.Id} — ${montoMostrar:F2} MXN\n" +
+                       $"  Servicio: {c.DescripcionFalla}{infoPin}\n" +
+                       $"  Estado: {estado}";
+            });
+
+            string mensaje = string.Join("\n\n", lineas) +
+                             "\n\nNota: Si hay reporte o irregularidad, PHANTEL retiene el pago hasta dictamen.";
+
+            await DisplayAlertAsync("Desglose de Fondos en Custodia", mensaje, "Cerrar");
         }
 
         private async Task VerReembolsosAsync(Usuario u)

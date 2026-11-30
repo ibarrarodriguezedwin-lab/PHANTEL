@@ -148,16 +148,18 @@ namespace PHANTEL.Views
                     {
                         lblAdvertenciaSeguridad.Text =
                             $"PAGO EN CUSTODIA (${_cita.MontoTotalConTraslado:F2} MXN): El cliente ya transfirió a PHANTEL (Ref: {_cita.ReferenciaTransferencia}). " +
-                            "Al finalizar sin reportes recibirás tu traslado íntegro + tu trabajo menos 3% de comisión. En disputa procedente aplica 5% de penalización.";
+                            "Al terminar el servicio, pídele al cliente su PIN de 4 dígitos para liberar tu pago (traslado íntegro + trabajo menos 3% de comisión).";
                         lblAdvertenciaSeguridad.TextColor = Color.FromArgb("#E0A030");
                     }
                     else
                     {
                         gridAccionesCustodiaCliente.IsVisible = true;
+                        string pinTexto = string.IsNullOrWhiteSpace(_cita.PinSeguridadServicio) ? "----" : _cita.PinSeguridadServicio;
                         lblAdvertenciaSeguridad.Text =
+                            $"PIN DE SEGURIDAD: {pinTexto}\n" +
                             $"Tu pago (${_cita.MontoTotalConTraslado:F2} MXN) está protegido en custodia. " +
-                            "Libéralo solo cuando el técnico termine bien; si hay problema, congélalo con 'Reportar'.";
-                        lblAdvertenciaSeguridad.TextColor = Color.FromArgb("#4DA3E0");
+                            "Entrega este PIN al técnico SOLO cuando termine el trabajo a tu entera satisfacción (o congélalo con 'Reportar').";
+                        lblAdvertenciaSeguridad.TextColor = Color.FromArgb("#30D158");
                     }
                     break;
 
@@ -425,6 +427,9 @@ namespace PHANTEL.Views
             bool registrado = await _dbService.RegistrarPagoEnCustodiaAsync(_cita.Id, folioRastreo.Trim(), comprobanteBase64);
             if (registrado)
             {
+                var citaFresca = await _dbService.ObtenerSolicitudPorIdAsync(_cita.Id);
+                if (citaFresca != null) _cita = citaFresca;
+
                 _cita.EstadoPago = "En Custodia (Retenido)";
                 _cita.ReferenciaTransferencia = folioRastreo.Trim();
                 ActualizarTarjetaPresupuestoUI();
@@ -432,12 +437,16 @@ namespace PHANTEL.Views
                 string advertenciaChat =
                     $"PAGO EN CUSTODIA REGISTRADO (${_cita.MontoTotalConTraslado:F2} MXN)\n" +
                     $"• Referencia SPEI: {folioRastreo.Trim()}\n" +
-                    $"• Estado: RETENIDO POR PHANTEL\n\n" +
-                    $"AVISO AL TÉCNICO: El pago ha sido asegurado en garantía. Se liberará a tu cuenta cuando el cliente confirme el trabajo (traslado íntegro + trabajo menos 3% de comisión). " +
-                    $"En disputa procedente aplica penalización del 5% sobre el presupuesto y/o suspensión.";
+                    $"• Estado: RETENIDO POR PHANTEL (Protegido con PIN de 4 dígitos)\n\n" +
+                    $"AVISO AL TÉCNICO: Al finalizar el trabajo, solicita al cliente su PIN de seguridad de 4 dígitos para liberar el pago a tu cuenta (traslado íntegro + trabajo menos 3% de comisión).";
 
                 await EnviarMensajeSistemaAsync(advertenciaChat);
-                await DisplayAlertAsync("Pago Protegido", "Tu transferencia quedó registrada en custodia. El técnico ya recibió la notificación.", "OK");
+                await DisplayAlertAsync(
+                    "Pago Protegido — Tu PIN de Seguridad",
+                    $"Tu transferencia quedó asegurada en custodia.\n\n" +
+                    $"TU PIN DE ENTREGA ES: {_cita.PinSeguridadServicio}\n\n" +
+                    $"Guarda este código y entrégalo al técnico únicamente cuando haya terminado el servicio correctamente.",
+                    "Entendido");
             }
             else
             {

@@ -190,6 +190,42 @@ namespace PHANTEL.Views
             if (cita.Estado != "Aceptada")
                 return;
 
+            if (cita.EstadoPago == "En Custodia (Retenido)" && cita.MetodoPago != "Efectivo")
+            {
+                string pin = await DisplayPromptAsync(
+                    "Validar PIN del Cliente",
+                    "Este servicio tiene pago protegido en custodia. Pídele al cliente su PIN de 4 dígitos para confirmar el cierre y liberar tus fondos:",
+                    accept: "Verificar PIN y Finalizar",
+                    cancel: "Cancelar",
+                    placeholder: "Ej. 4829",
+                    maxLength: 4,
+                    keyboard: Keyboard.Numeric);
+
+                if (string.IsNullOrWhiteSpace(pin))
+                    return;
+
+                var (exito, mensaje) = await _dbService.ValidarPinYLiberarPagoAsync(cita.Id, pin.Trim());
+                if (!exito)
+                {
+                    await DisplayAlertAsync("PIN no válido", mensaje, "OK");
+                    return;
+                }
+
+                await _dbService.EnviarMensajeChatAsync(new MensajeChat
+                {
+                    SolicitudId = cita.Id,
+                    EmisorId = LoginPage.UsuarioActual?.Id ?? 0,
+                    EmisorNombre = "SISTEMA PHANTEL",
+                    Texto = $"PIN DE SEGURIDAD VERIFICADO: El técnico ingresó el PIN correcto. Servicio finalizado y pago liberado automáticamente.",
+                    FechaHora = DateTime.Now,
+                    EsTecnico = true
+                });
+
+                await DisplayAlertAsync("¡Servicio Completado!", mensaje, "OK");
+                CargarDatosTecnico();
+                return;
+            }
+
             bool confirmar = await DisplayAlertAsync("Finalizar Trabajo", "¿Confirmas que el servicio técnico ha concluido?", "Sí, finalizar", "Cancelar");
             if (confirmar)
             {

@@ -15,11 +15,96 @@ namespace PHANTEL.Views
 
         private void OnRolChanged(object sender, EventArgs e)
         {
+            if (pickerRol.SelectedIndex == -1)
+            {
+                layoutSeccionTecnico.IsVisible = false;
+                cardTerminosCondiciones.IsVisible = false;
+                chkAceptoTerminos.IsChecked = false;
+                ActualizarEstadoBotonRegistro();
+                return;
+            }
+
             bool esTecnico = pickerRol.SelectedIndex == 1;
             layoutSeccionTecnico.IsVisible = esTecnico;
+            cardTerminosCondiciones.IsVisible = true;
+            chkAceptoTerminos.IsChecked = false;
 
-            if (!esTecnico)
-                chkAceptoTerminos.IsChecked = false;
+            if (esTecnico)
+            {
+                lblTituloTerminos.Text = "Condiciones Legales y Operativas — Perfil Técnico";
+                lblResumenTerminos.Text =
+                    "• Traslado ($8/km): Se entrega 100% íntegro para tu movilidad.\n" +
+                    "• Comisión PHANTEL (3%): Se retiene únicamente sobre el presupuesto aceptado.\n" +
+                    "• Cierre con PIN: El pago en custodia se libera cuando el cliente te entrega su PIN de 4 dígitos al terminar.\n" +
+                    "• Tratos por fuera: Prohibido acordar o cobrar servicios fuera de PHANTEL; la plataforma no responde por trabajos externos.\n" +
+                    "• Disciplina: Acumular 3 reportes suspende la cuenta automáticamente; fraude o agresión conllevan baneo inmediato.";
+                lblCheckTerminos.Text = "He leído y acepto los Términos de Técnico, comisiones, cierre por PIN y reglas de conducta PHANTEL.";
+            }
+            else
+            {
+                lblTituloTerminos.Text = "Condiciones Legales y Protección al Cliente";
+                lblResumenTerminos.Text =
+                    "• Proceso del servicio: Solicitas cita → recibes presupuesto → pagas en custodia PHANTEL → entregas tu PIN de 4 dígitos solo al quedar satisfecho.\n" +
+                    "• Dinero protegido: Tu pago permanece resguardado en custodia y solo se libera con tu PIN, salvo que se comprueben irregularidades o fraude de tu parte.\n" +
+                    "• Tratos por fuera: Si realizas acuerdos o pagos por fuera de la app, PHANTEL se deslinda de cualquier garantía, daño o reembolso.\n" +
+                    "• Conducta: Con 3 reportes acumulados tu cuenta quedará inhabilitada; faltas graves conllevan baneo inmediato.";
+                lblCheckTerminos.Text = "He leído y acepto los Términos de Cliente, el sistema de custodia con PIN y las políticas de conducta PHANTEL.";
+            }
+
+            ActualizarEstadoBotonRegistro();
+        }
+
+        private void OnTerminosCheckedChanged(object? sender, CheckedChangedEventArgs e)
+        {
+            ActualizarEstadoBotonRegistro();
+        }
+
+        private void ActualizarEstadoBotonRegistro()
+        {
+            bool habilitado = pickerRol.SelectedIndex != -1 && chkAceptoTerminos.IsChecked;
+            btnRegistrarCuenta.IsEnabled = habilitado;
+            btnRegistrarCuenta.BackgroundColor = habilitado ? Color.FromArgb("#0088FF") : Color.FromArgb("#2C2C2E");
+            btnRegistrarCuenta.TextColor = habilitado ? Colors.White : Color.FromArgb("#8E8E93");
+            btnRegistrarCuenta.Text = habilitado
+                ? "Registrar Cuenta en la Nube"
+                : "Acepta los términos para continuar";
+        }
+
+        private async void OnVerTerminosCompletosClicked(object sender, EventArgs e)
+        {
+            bool esTecnico = pickerRol.SelectedIndex == 1;
+
+            string titulo = esTecnico
+                ? "Contrato de Prestación y Uso — Técnico PHANTEL"
+                : "Términos y Condiciones de Uso — Cliente PHANTEL";
+
+            string textoCompleto = esTecnico
+                ? "1. PROCESO OPERATIVO Y CUSTODIA:\n" +
+                  "Recibirás solicitudes de servicio, emitirás un presupuesto formal y, una vez aprobado y pagado por el cliente en PHANTEL, el dinero quedará resguardado en custodia hasta finalizar el trabajo.\n\n" +
+                  "2. LIBERACIÓN MEDIANTE PIN DE SEGURIDAD:\n" +
+                  "Al concluir la reparación, deberás solicitar al cliente su PIN único de 4 dígitos e ingresarlo en la app para liberar tus fondos a saldo disponible.\n\n" +
+                  "3. ESQUEMA DE COMISIONES:\n" +
+                  "• Traslado ($8.00 MXN/km): 100% libre de comisión.\n" +
+                  "• Comisión PHANTEL: 3% sobre el monto del presupuesto de reparación.\n" +
+                  "• Disputa procedente: Penalización adicional del 5% por abandono, incumplimiento o servicio deficiente.\n\n" +
+                  "4. PROHIBICIÓN DE TRATOS POR FUERA:\n" +
+                  "Queda estrictamente prohibido solicitar pagos directos o evadir la plataforma. PHANTEL no se hace responsable por acuerdos externos y sancionará dicha práctica.\n\n" +
+                  "5. POLÍTICA DE REPORTES Y BANEO:\n" +
+                  "• Conductas irregulares generan advertencias formales.\n" +
+                  "• Al acumular 3 reportes validados, la cuenta quedará suspendida automáticamente.\n" +
+                  "• Fraude, suplantación de identidad (KYC falso), robo o agresión ameritan baneo definitivo inmediato."
+                : "1. FLUJO DEL SERVICIO EN PHANTEL:\n" +
+                  "Exploras técnicos verificados, agendas tu cita, revisas el presupuesto detallado y realizas el pago dentro de la plataforma. Tu dinero queda retenido en custodia hasta que el técnico concluya.\n\n" +
+                  "2. PROTECCIÓN DE TU DINERO Y PIN DE ENTREGA:\n" +
+                  "Tu dinero está protegido por PHANTEL mientras no se detecten irregularidades o mal uso de tu parte. Al terminar el trabajo y verificar que funciona correctamente, entregarás tu PIN de 4 dígitos al técnico para liberar el pago.\n\n" +
+                  "3. DESLINDE POR TRATOS FUERA DE LA PLATAFORMA:\n" +
+                  "Si decides contratar, negociar o pagar en efectivo/transferencia directa por fuera de PHANTEL, pierdes automáticamente el respaldo de custodia, garantía y arbitraje; PHANTEL no se hace responsable.\n\n" +
+                  "4. REGLAS DE CONVIVENCIA Y SUSPENSIÓN:\n" +
+                  "• Los técnicos pueden reportar conductas indebidas, faltas de respeto o intentos de fraude.\n" +
+                  "• Al acumular 3 reportes, tu cuenta será inhabilitada automáticamente.\n" +
+                  "• Si la gravedad de la irregularidad lo amerita (fraude, agresión o falsedad), la cuenta será baneada de inmediato.";
+
+            await DisplayAlertAsync(titulo, textoCompleto, "Cerrar");
         }
 
         private async void OnRegistrarClicked(object sender, EventArgs e)
@@ -34,6 +119,12 @@ namespace PHANTEL.Views
             if (pickerRol.SelectedIndex == -1)
             {
                 MostrarError("Por favor selecciona si te registras como Cliente o Técnico.");
+                return;
+            }
+
+            if (!chkAceptoTerminos.IsChecked)
+            {
+                MostrarError("Debes aceptar los Términos y Condiciones de PHANTEL para crear tu cuenta.");
                 return;
             }
 
@@ -83,21 +174,10 @@ namespace PHANTEL.Views
                     MostrarError("Escribe la dirección completa de tu local.");
                     return;
                 }
-
-                if (!chkAceptoTerminos.IsChecked)
-                {
-                    MostrarError("Debes aceptar los Términos y Condiciones de comisión (3% sobre trabajo presupuestado y 5% por disputa) para crear tu cuenta de Técnico.");
-                    await DisplayAlertAsync(
-                        "Términos Obligatorios",
-                        "Para registrarte como Técnico en PHANTEL debes aceptar la comisión del 3% sobre tus presupuestos de trabajo (tu traslado es libre de comisión) y la penalización del 5% en disputas procedentes.",
-                        "Entendido");
-                    return;
-                }
             }
 
             lblError.IsVisible = false;
 
-            // Obtener coordenadas base a partir del Código Postal de residencia
             var (latBase, lonBase) = await DatabaseService.ObtenerCoordenadasPorDireccionOCpAsync(
                 $"{codigoPostal}, Ciudad de México",
                 codigoPostal);
@@ -113,8 +193,10 @@ namespace PHANTEL.Views
                 Latitud = latBase,
                 Longitud = lonBase,
                 TipoPerfil = rolSeleccionado,
-                AceptoTerminosComision = rolSeleccionado == "Técnico" ? chkAceptoTerminos.IsChecked : true,
-                FechaAceptacionTerminos = rolSeleccionado == "Técnico" ? DateTime.Now : null
+                AceptoTerminosGenerales = true,
+                AceptoTerminosComision = true,
+                FechaAceptacionTerminos = DateTime.Now,
+                VersionTerminosAceptada = "v1.0-2026"
             };
 
             if (rolSeleccionado == "Técnico")
@@ -160,7 +242,6 @@ namespace PHANTEL.Views
 
         private void OnModalidadChanged(object sender, EventArgs e)
         {
-            // Local o Ambos: pedir la dirección del local
             layoutLocal.IsVisible = pickerModalidad.SelectedIndex >= 1;
         }
 

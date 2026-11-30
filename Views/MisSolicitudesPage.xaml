@@ -104,6 +104,20 @@
                                            TextColor="#B0B0B5"
                                            VerticalOptions="Center"/>
                                 </HorizontalStackLayout>
+                                <!-- PIN de Seguridad del Cliente (si pagó en custodia) -->
+                                <Border IsVisible="{Binding TienePinServicio}"
+                                   Stroke="#244A32"
+                                   StrokeThickness="1"
+                                   BackgroundColor="#15241B"
+                                     Padding="10,6">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="8"/>
+                                    </Border.StrokeShape>
+                                    <Label Text="{Binding PinSeguridadServicio, StringFormat='PIN de entrega al técnico: {0} (compártelo solo al terminar)'}"
+                                       FontSize="12"
+                                        FontAttributes="Bold"
+                                       TextColor="#30D158"/>
+                                </Border>
 
                                 <!-- Reembolso aprobado (si existe) -->
                                 <Label Text="{Binding TextoReembolso}"

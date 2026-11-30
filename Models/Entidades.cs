@@ -49,8 +49,10 @@ namespace PHANTEL.Models
         public string MensajeAvisoConducta { get; set; } = string.Empty;
         public DateTime? FechaAvisoConducta { get; set; }
 
-        // --- ACEPTACIÓN DE TÉRMINOS DE COMISIÓN ---
+        // --- ACEPTACIÓN DE TÉRMINOS DE COMISIÓN Y CONDICIONES LEGALES ---
         public bool AceptoTerminosComision { get; set; } = false;
+        public bool AceptoTerminosGenerales { get; set; } = false;
+        public string VersionTerminosAceptada { get; set; } = "v1.0-2026";
         public DateTime? FechaAceptacionTerminos { get; set; }
 
         // --- VERIFICACIÓN DE IDENTIDAD (KYC) ---
@@ -183,6 +185,16 @@ namespace PHANTEL.Models
         // Reporte privado enviado por el Técnico sobre el Cliente (solo visible Admin <-> Técnico)
         public bool ReportePrivadoTecnico { get; set; } = false;
         public string MotivoReporteTecnico { get; set; } = string.Empty;
+
+        // --- PIN DE VERIFICACIÓN DE SERVICIO (4 DÍGITOS) Y CUSTODIA ---
+        public string PinSeguridadServicio { get; set; } = string.Empty;
+        public bool PinVerificadoPorTecnico { get; set; } = false;
+        public DateTime? FechaVerificacionPin { get; set; }
+        public DateTime? FechaLiberacionCustodiaEstimada { get; set; }
+
+        [Ignore]
+        [Newtonsoft.Json.JsonIgnore]
+        public bool TienePinServicio => !string.IsNullOrWhiteSpace(PinSeguridadServicio) && MetodoPago != "Efectivo";
 
         [Ignore]
         [Newtonsoft.Json.JsonIgnore]
